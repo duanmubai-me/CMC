@@ -77,7 +77,7 @@ void i2c_deinit(uint32_t i2c_periph)
     \brief      configure I2C clock
     \param[in]  i2c_periph: I2Cx(x=0,1,2)
     \param[in]  clkspeed: I2C clock speed, supports standard mode (up to 100 kHz), fast mode (up to 400 kHz)
-    \param[in]  dutycyc: duty cycle in fast mode
+    \param[in]  dutycyc: duty SampleCycle in fast mode
                 only one parameter can be selected which is shown as below:
       \arg        I2C_DTCY_2: T_low/T_high = 2 in fast mode
       \arg        I2C_DTCY_16_9: T_low/T_high = 16/9 in fast mode
@@ -127,7 +127,7 @@ void i2c_clock_config(uint32_t i2c_periph, uint32_t clkspeed, uint32_t dutycyc)
             clkc = (uint32_t)(pclk1 / (clkspeed * 3U));
             I2C_CKCFG(i2c_periph) &= ~I2C_CKCFG_DTCY;
         } else {
-            /* I2C duty cycle is 16/9 */
+            /* I2C duty SampleCycle is 16/9 */
             clkc = (uint32_t)(pclk1 / (clkspeed * 25U));
             I2C_CKCFG(i2c_periph) |= I2C_CKCFG_DTCY;
         }

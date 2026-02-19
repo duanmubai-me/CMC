@@ -34,6 +34,8 @@ OF SUCH DAMAGE.
 
 #include "gd32f4xx_it.h"
 #include "systick.h"
+#include "MyUsart.h"
+#include "User.h"
 
 /*!
     \brief      this function handles NMI exception
@@ -136,4 +138,12 @@ void PendSV_Handler(void)
 void SysTick_Handler(void)
 {
     delay_decrement();
+}
+void USART0_IRQHandler(void)
+{
+	USART0_IRQCallBack();
+}
+void TIMER5_DAC_IRQHandler(void)
+{
+	TimerIRQCallBackForTask();
 }

@@ -10,7 +10,7 @@
       <TargetName>CIMC_GD32_Template</TargetName>
       <ToolsetNumber>0x4</ToolsetNumber>
       <ToolsetName>ARM-ADS</ToolsetName>
-      <pCCUsed>5060750::V5.06 update 6 (build 750)::ARMCC</pCCUsed>
+      <pCCUsed>5060960::V5.06 update 7 (build 960)::.\ARMCC</pCCUsed>
       <uAC6>0</uAC6>
       <TargetOption>
         <TargetCommonOption>
@@ -184,6 +184,9 @@
             <hadXRAM>0</hadXRAM>
             <uocXRam>0</uocXRam>
             <RvdsVP>2</RvdsVP>
+            <RvdsMve>0</RvdsMve>
+            <RvdsCdeCp>0</RvdsCdeCp>
+            <nBranchProt>0</nBranchProt>
             <hadIRAM2>1</hadIRAM2>
             <hadIROM2>0</hadIROM2>
             <StupSel>8</StupSel>
@@ -337,7 +340,7 @@
               <MiscControls></MiscControls>
               <Define>USE_STDPERIPH_DRIVER,GD32F470</Define>
               <Undefine></Undefine>
-              <IncludePath>..\CMSIS;..\Startup;..\Library\GD32F4xx_standard_peripheral\Include;..\User;..\HeaderFiles;..\Function;..\HardWare\LED;..\CMSIS\GD\GD32F4xx\Include</IncludePath>
+              <IncludePath>..\CMSIS;..\Startup;..\Library\GD32F4xx_standard_peripheral\Include;..\HeaderFiles;..\HardWare\LED;..\CMSIS\GD\GD32F4xx\Include;..\ASW\Function;..\ASW\User;..\CDD\OLED;..\CDD\RTC;..\CDD\LED;..\ASW\MyRTC;..\CDD\USART0;..\ASW\MyUART;..\CDD\KEY;..\CDD\ADC;..\ASW\CfgManage;..\ASW\MySDCard;..\CDD\SDCARD;..\ASW\MyFlash;..\CDD\SPI_FLASH;..\ASW\Fatfs</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -350,7 +353,7 @@
             <NoWarn>0</NoWarn>
             <uSurpInc>0</uSurpInc>
             <useXO>0</useXO>
-            <uClangAs>0</uClangAs>
+            <ClangAsOpt>4</ClangAsOpt>
             <VariousControls>
               <MiscControls></MiscControls>
               <Define></Define>
@@ -379,50 +382,87 @@
       </TargetOption>
       <Groups>
         <Group>
-          <GroupName>User</GroupName>
+          <GroupName>CDD</GroupName>
           <Files>
             <File>
-              <FileName>gd32f4xx_it.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\User\gd32f4xx_it.c</FilePath>
-            </File>
-            <File>
-              <FileName>main.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\User\main.c</FilePath>
+              <FileName>systick.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\ASW\User\systick.h</FilePath>
             </File>
             <File>
               <FileName>systick.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\User\systick.c</FilePath>
+              <FilePath>..\ASW\User\systick.c</FilePath>
+            </File>
+            <File>
+              <FileName>OLED.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\CDD\OLED\OLED.c</FilePath>
+            </File>
+            <File>
+              <FileName>OLED.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\CDD\OLED\OLED.h</FilePath>
+            </File>
+            <File>
+              <FileName>OLEDfont.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\CDD\OLED\OLEDfont.h</FilePath>
+            </File>
+            <File>
+              <FileName>RTC.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\CDD\RTC\RTC.c</FilePath>
+            </File>
+            <File>
+              <FileName>RTC.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\CDD\RTC\RTC.h</FilePath>
+            </File>
+            <File>
+              <FileName>USART0.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\CDD\USART0\USART0.c</FilePath>
+            </File>
+            <File>
+              <FileName>key.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\CDD\KEY\key.c</FilePath>
+            </File>
+            <File>
+              <FileName>ADC.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\CDD\ADC\ADC.c</FilePath>
+            </File>
+            <File>
+              <FileName>LED.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\CDD\LED\LED.c</FilePath>
+            </File>
+            <File>
+              <FileName>sdcard.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\CDD\SDCARD\sdcard.c</FilePath>
+            </File>
+            <File>
+              <FileName>SPI_FLASH.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\CDD\SPI_FLASH\SPI_FLASH.c</FilePath>
+            </File>
+            <File>
+              <FileName>diskio.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\ASW\Fatfs\diskio.c</FilePath>
+            </File>
+            <File>
+              <FileName>ff.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\ASW\Fatfs\ff.c</FilePath>
             </File>
           </Files>
-        </Group>
-        <Group>
-          <GroupName>HardWare</GroupName>
         </Group>
         <Group>
           <GroupName>Protocol</GroupName>
-        </Group>
-        <Group>
-          <GroupName>Function</GroupName>
-          <Files>
-            <File>
-              <FileName>Function.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\Function\Function.c</FilePath>
-            </File>
-          </Files>
-        </Group>
-        <Group>
-          <GroupName>HeaderFiles</GroupName>
-          <Files>
-            <File>
-              <FileName>HeaderFiles.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\HeaderFiles\HeaderFiles.h</FilePath>
-            </File>
-          </Files>
         </Group>
         <Group>
           <GroupName>Delay</GroupName>
@@ -611,6 +651,76 @@
           </Files>
         </Group>
         <Group>
+          <GroupName>ASW</GroupName>
+          <Files>
+            <File>
+              <FileName>gd32f4xx_it.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\ASW\User\gd32f4xx_it.c</FilePath>
+            </File>
+            <File>
+              <FileName>gd32f4xx_it.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\ASW\User\gd32f4xx_it.h</FilePath>
+            </File>
+            <File>
+              <FileName>gd32f4xx_libopt.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\ASW\User\gd32f4xx_libopt.h</FilePath>
+            </File>
+            <File>
+              <FileName>main.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\ASW\User\main.c</FilePath>
+            </File>
+            <File>
+              <FileName>MyRTC.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\ASW\MyRTC\MyRTC.c</FilePath>
+            </File>
+            <File>
+              <FileName>MyRTC.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\ASW\MyRTC\MyRTC.h</FilePath>
+            </File>
+            <File>
+              <FileName>MyUsart.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\ASW\MyUART\MyUsart.c</FilePath>
+            </File>
+            <File>
+              <FileName>User.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\ASW\User\User.c</FilePath>
+            </File>
+            <File>
+              <FileName>User.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\ASW\User\User.h</FilePath>
+            </File>
+            <File>
+              <FileName>CfgManage.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\ASW\CfgManage\CfgManage.c</FilePath>
+            </File>
+            <File>
+              <FileName>MySDCard.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\ASW\MySDCard\MySDCard.c</FilePath>
+            </File>
+            <File>
+              <FileName>MyFlash.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\ASW\MyFlash\MyFlash.c</FilePath>
+            </File>
+            <File>
+              <FileName>cc936.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\ASW\Fatfs\cc936.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
           <GroupName>::CMSIS</GroupName>
         </Group>
       </Groups>
@@ -629,5 +739,14 @@
     </components>
     <files/>
   </RTE>
+
+  <LayerInfo>
+    <Layers>
+      <Layer>
+        <LayName>CIMC_GD32_Template</LayName>
+        <LayPrjMark>1</LayPrjMark>
+      </Layer>
+    </Layers>
+  </LayerInfo>
 
 </Project>
