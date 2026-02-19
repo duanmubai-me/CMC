@@ -1,7 +1,9 @@
 /************************* 头文件 *************************/
 #include "User.h"
 #include "ADC.h"
+#include "Key.h"
 #include "OLED.h"
+#include "LED.h"
 #include "CfgManage.h"
 #include "MySDCard.h"
 #include <stdio.h>
@@ -15,6 +17,8 @@
 /************************* 本地变量 *************************/
 static uint8_t TimerTaskCnt=0;
 static uint16_t PerioSampCount=0;	 //周期采样在服务定时器中的计时次数fs	 sample_file
+
+static uint8_t Flag_NextCmdIsTimeSet=FLAG_FLASE;
 /************************* 宏 *************************/
 /************************* 全局变量 *************************/
 uint8_t _10msTaskFlag;
@@ -22,9 +26,7 @@ uint8_t _10msTaskFlag;
 uint8_t PeriodSampState = 0; // 采样状态标志
 uint8_t SampleCycle = 5;          // 采样周期(秒)，此处设置默认5s
 float SampleRatio = 1.0;					//采样结果变比
-float LastRatio=0;
 float SampleLimit = 100;
-float LastLimit=0;
 uint8_t over_limit = FLAG_FLASE;     // 超限标志,超过计1
 
 uint8_t hide_mode = 0;      // 加密模式标志
@@ -84,10 +86,33 @@ void UartCmdToAction(void)//执行串口命令对应动作
     if(uart_rx_ready())//检测命令有效性
     {
         uart_get_command(cmd, sizeof(cmd));//将实际命令至于cmd中
-        if((process_uart_cmd(cmd))) return;//首先检测是否为时钟命令
+        if(Flag_NextCmdIsTimeSet==FLAG_TRUE)
+        {
+            Flag_NextCmdIsTimeSet=FLAG_FLASE;
+            if((ProcessUartTimeSetCmd(cmd))) return;//首先检测是否为时钟命令
+        }
+        else if(strcmp(cmd, "start") == 0)
+        {
+            PeriodSampState=FLAG_TRUE;//置周期采样模式标志
+            StartSampPage();//回显采样开始界面
+            create_new_sample_file();	
+            return;
+        }
+        else if(strcmp(cmd, "stop") == 0)
+        {
+            PeriodSampState=FLAG_FLASE;//清除周期采样模式标志
+            if (Sample_FileOpen == FLAG_TRUE) 
+            {
+                f_close(&sample_file);
+                Sample_FileOpen= FLAG_FLASE;
+            }
+            StopSampPage();
+            return;
+        }
         else if(strcmp(cmd, "RTC Config") == 0)
         {
             printf("Input Datetime\r\n");
+            Flag_NextCmdIsTimeSet=FLAG_TRUE;
 			return;
         }
         else if(strcmp(cmd, "RTC now") == 0)
@@ -101,42 +126,26 @@ void UartCmdToAction(void)//执行串口命令对应动作
             system_selftest();
 			return;
         }				
-        else if(strcmp(cmd, "SampleRatio") == 0)//显示设置变比界面
+        else if(strcmp(cmd, "ratio") == 0)//显示设置变比界面
         {
-            SetRatioPage(100);
+            SetRatioPage();
             return;
         }
-        else if(strcmp(cmd, "start") == 0)
-        {
-            PeriodSampState=1;//置周期采样模式标志
-            SetSampPage();//回显采样开始界面,file_system
-            create_new_sample_file();	
-            return;
-        }
-        else if(strcmp(cmd, "stop") == 0)
-        {
-            PeriodSampState=0;//清除周期采样模式标志
-            if (Sample_FileOpen != 0) 
-            {
-                f_close(&sample_file);
-                Sample_FileOpen= 0;
-            }
-            ResetSampPage();
+        else if(strcmp(cmd, "limit") == 0)//显示设置阈值界面
+        { 
+            SetLimitPage();
             return;
         }						
         else if(strcmp(cmd, "config save") == 0)
         {
+            CfgSavePage();
             write_ratio_to_flash(SampleRatio);//将设定变比值输入值flash
             return;
         }
         else if(strcmp(cmd, "config read") == 0)
         {
+            CfgReadPage();
             SampleRatio=read_ratio_from_flash();//从flash中读
-            return;
-        }
-        else if(strcmp(cmd, "limit") == 0)//显示设置阈值界面
-        { 
-            SetLimitPage(200);
             return;
         }
         else if(strcmp(cmd, "hide") == 0)
@@ -150,14 +159,65 @@ void UartCmdToAction(void)//执行串口命令对应动作
         }
         else if(strcmp(cmd, "unhide") == 0)
         {
-            if((hide_mode>=0)&&(PeriodSampState>0))
+            if((hide_mode== FLAG_TRUE)&&(PeriodSampState == FLAG_TRUE))
             {
                 hide_mode=0;//置标志
                 UnUidePage();	//页面
                 return;
             }
-        }								
+        }
+        else if(strcmp(cmd, "conf") == 0)
+        {
+            read_config_file();//从sd读取参数到flash并显示对应界面
+            return;
+        }
     }
+}
+void KeyToAction(void)//执行按键所对应动作,需在while反复调用
+{
+	if(key[1].short_press_flag)
+	{
+		key[1].short_press_flag=0;
+		(PeriodSampState == FLAG_TRUE)?(PeriodSampState=FLAG_FLASE):(PeriodSampState= FLAG_TRUE);
+		if(PeriodSampState==FLAG_TRUE)
+		{
+			StartSampPage();//回显采样开始界面
+            create_new_sample_file();	
+		}
+		else
+		{
+			if (Sample_FileOpen == FLAG_TRUE) 
+			{
+                f_close(&sample_file);
+                Sample_FileOpen= FLAG_FLASE;
+			}
+			StopSampPage();
+		}
+	}
+//	if(key[1].long_press_flag) {//};可选的长按，暂不用,其他按钮同
+	//更改变比保存至sd卡以达到上电不丢失;
+	if(key[2].short_press_flag) 
+	{
+		key[2].short_press_flag=0;
+        SampleCycle=5;
+        CycleAdjustPage();
+        CycleToSD(SampleCycle);
+	}
+	if(key[3].short_press_flag) 
+    {
+        key[3].short_press_flag=0;
+        SampleCycle=10;
+        CycleAdjustPage();
+        CycleToSD(SampleCycle);
+    }
+	if(key[4].short_press_flag) 
+    {
+        key[4].short_press_flag=0;
+        SampleCycle=15;
+        CycleAdjustPage();
+        CycleToSD(SampleCycle);
+    }
+	
 }
 //定时服务函数,1ms中断一次
 void TimerIRQCallBackForTask(void) 
@@ -179,22 +239,22 @@ void SampTask(void)//采样任务：10ms调用一次
 	if(PeriodSampState>0)//若启用了周期采样模式,
 	{
 		PerioSampCount++;
-		if(PerioSampCount>=SampleCycle*100)//计数为SampleCycle*100，如5s计数100次
+		if(PerioSampCount>=SampleCycle*100)//计数为SampleCycle*100，如5s计数500次
 		{
 			PerioSampCount=0; 
 			Vol_Value = ReadADCValue();//读取电压,更新全局变量
 			OLED_Clear();
 			
-			if(Sample_FileOpen>0) 
+			if(Sample_FileOpen==FLAG_TRUE) 
 			{
 				store_sample_data(Vol_Value);
 			} //
 			ADCPerioSampPage();//每个周期显示一次
 			
 		}
-		if(PerioSampCount%100==0)
+		if(PerioSampCount%50 == 0)
 		{
-			gpio_bit_toggle(GPIOA, GPIO_PIN_4);//反转LED1,
+            LED1_TURN();
 		}
 	}
 }

@@ -11,6 +11,7 @@
 #define BCD2DEC(val)     (val >> 4) * 10 + (val & 0x0F) // 将高4位乘以10 + 低四位 (得到10进制数)
 /************************* 全局变量 *************************/
 rtc_time_t current_time = {2025, 1, 1, 0, 0, 0}; // 全局变量:默认时间
+uint16_t CurrentYear=0;//当前年份单独存储
 /************************* 本地函数 *************************/
 // 解析时间字符串
 static int parse_time_command(const char *cmd, rtc_time_t *time) {
@@ -20,12 +21,16 @@ static int parse_time_command(const char *cmd, rtc_time_t *time) {
     int digit_count = 0;
     
     // 遍历字符串解析数字
-    for(int i = 0; cmd[i] != '\0' && count < 6; i++) {
-        if(isdigit((unsigned char)cmd[i])) {
+    for(int i = 0; cmd[i] != '\0' && count < 6; i++) 
+    {
+        if(isdigit((unsigned char)cmd[i])) 
+        {
             temp = temp * 10 + (cmd[i] - '0');
             digit_count++;
-        } else if(cmd[i] == ' ') {
-            if(digit_count > 0) {
+        } 
+        else if(cmd[i] == ' ') {
+            if(digit_count > 0) 
+            {
                 values[count++] = temp;
                 temp = 0;
                 digit_count = 0;
@@ -59,9 +64,11 @@ static bool is_time_command(const char *cmd) {
     int space_count = 0;
     
     for(int i = 0; cmd[i] != '\0'; i++) {
-        if(isdigit((unsigned char)cmd[i])) {
+        if(isdigit((unsigned char)cmd[i])) 
+        {
             digit_count++;
-        } else if(cmd[i] == ' ') {
+        } else if(cmd[i] == ' ') 
+        {
             space_count++;
         } else {
             // 发现非数字非空格字符
@@ -122,24 +129,22 @@ static void generate_hide_data(rtc_parameter_struct rtc, float voltage, char out
 /************************* 函数接口 *************************/
 // 设置RTC时间
 void rtc_set_time(rtc_time_t *time) {
-	 pmu_backup_write_enable();  // 解锁RTC寄存器
-	 current_time = *time;//更新结构体变量的时间
-	
-	uint8_t year_last_two_digits = time->year % 100; // 取后两位
-    rtc_initpara.year = DEC2BCD(year_last_two_digits);
+    pmu_backup_write_enable();  // 解锁RTC寄存器
+    current_time = *time;//更新结构体变量的时间
 
-    
+    CurrentYear = time->year;
     rtc_initpara.month= DEC2BCD(time->month);// 月份转换为 BCD 码在写入到RTC,下同
     rtc_initpara.date = DEC2BCD(time->day);
     rtc_initpara.hour = DEC2BCD(time->hour);
     rtc_initpara.minute = DEC2BCD(time->minute);
     rtc_initpara.second = DEC2BCD(time->second);
 	
-    if(SUCCESS == rtc_init(&rtc_initpara)){//如果成功更新RTC时间
-		 printf("RTC Config success\r\n\r\n");
-		 printf("Time: 20%0.2x-%0.2x-%0.2x %0.2x:%0.2x:%0.2x\r\n", 
-           rtc_initpara.year, rtc_initpara.month, rtc_initpara.date,
-           rtc_initpara.hour, rtc_initpara.minute, rtc_initpara.second);
+    if(SUCCESS == rtc_init(&rtc_initpara))//如果成功更新RTC时间
+    {
+        printf("RTC Config success\r\n\r\n");
+        printf("Time: %d-%0.2x-%0.2x %0.2x:%0.2x:%0.2x\r\n", 
+        CurrentYear, rtc_initpara.month, rtc_initpara.date,
+        rtc_initpara.hour, rtc_initpara.minute, rtc_initpara.second);
 	 }
 	 else printf("\n\r** RTC time configuration failed! **\n\r");
 }
@@ -148,23 +153,27 @@ void rtc_show_time(void)
 {
 	rtc_register_sync_wait();
 	rtc_current_time_get(&rtc_initpara);//将RTC时间更新到结构体中
-	printf("20%0.2x-%0.2x-%0.2x %0.2x:%0.2x:%0.2x ", 
-           rtc_initpara.year, rtc_initpara.month, rtc_initpara.date,
+	printf("%d-%0.2x-%0.2x %0.2x:%0.2x:%0.2x ", 
+           CurrentYear, rtc_initpara.month, rtc_initpara.date,
            rtc_initpara.hour, rtc_initpara.minute, rtc_initpara.second);
 }
-// 处理串口命令
-bool process_uart_cmd(char *cmd) {
-    if(is_time_command(cmd)) {//  检查是否是时间设置命令
+bool ProcessUartTimeSetCmd(char *cmd) // 处理串口的时间设置命令，期望格式：2025 01 01 01 30 10
+{
+    if(is_time_command(cmd))//  检查是否是时间设置命令 
+    {
         rtc_time_t new_time;
-        if(parse_time_command(cmd, &new_time)) {
+        if(parse_time_command(cmd, &new_time)) 
+        {
             rtc_set_time(&new_time);
-			  return 1;
-        } else {
+			return 1;
+        } 
+        else 
+        {
             printf("Invalid time format!\r\n");
             printf("Example: 2025 01 01 12 00 30\r\n");
         }
     }
-	 return 0;
+	return 0;
 }
 
 //串口回显隐码

@@ -7,11 +7,11 @@
 #include <stdbool.h>
 /************************* 全局变量 *************************/
 extern rtc_time_t current_time;// 全局变量:默认时间
-
+extern uint16_t CurrentYear;//当前年份单独存储
 /************************* 函数声明 *************************/
 void rtc_set_time(rtc_time_t *time);				// RTC时钟设置
 void rtc_show_time(void);								// 通过串口显示RTC时间
-bool process_uart_cmd(char *cmd);					//处理命令
+bool ProcessUartTimeSetCmd(char *cmd);	
 void UartShowHideTime(void);
 #endif
 

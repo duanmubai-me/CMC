@@ -159,12 +159,12 @@ int uart_get_command(char* out_buf, uint16_t max_len)
 float parse_float_from_uart(void) {
 	char cmd[UART_RX_CMD_MAX];
     while(1)//等待获取"浮点数"
-		{
-			if(uart_rx_ready()) 
-		  {
-			  uart_get_command(cmd, sizeof(cmd));
-				return atof(cmd); // 字符串转浮点
-			}
-		}
+    {
+        if(uart_rx_ready()) 
+        {
+            uart_get_command(cmd, sizeof(cmd));
+            return atof(cmd); // 字符串转浮点
+        }
+    }
 }
 

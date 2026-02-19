@@ -22,7 +22,7 @@ float read_ratio_from_flash() {
 
 // 将变比写入Flash
 void write_ratio_to_flash(float value) {
-	  spi_flash_sector_erase(RATIO_ADDRESS & ~0xFFF); 
+	spi_flash_sector_erase(RATIO_ADDRESS & ~0xFFF); 
     spi_flash_buffer_write((uint8_t*)&value, RATIO_ADDRESS, sizeof(float));
 }
 

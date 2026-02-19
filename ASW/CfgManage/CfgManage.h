@@ -13,13 +13,16 @@
 
 /************************* 函数接口 *************************/
 void ADCPerioSampPage(void);//一个周期调用一次
-void SetRatioPage(uint16_t inputvalue);
-void SetLimitPage(uint16_t inputvalue);//2(3)
-bool Set_Ratio(float new_ratio,uint16_t InputLimit);
-bool Set_Limit(float new_limit,uint16_t InputLimit);
+void SetRatioPage(void);
+void SetLimitPage(void);//2(3)
+bool Set_Ratio(float new_ratio);
+bool Set_Limit(float new_limit);
 
-void SetSampPage(void);//3(1 2)
-void ResetSampPage(void);//3(1 2)
+void CfgSavePage(void);
+void CfgReadPage(void);
+void StartSampPage(void);//3(1 2)
+void StopSampPage(void);//3(1 2)
+void CycleAdjustPage(void);
 
 void HidePage(void);
 void UnUidePage(void);

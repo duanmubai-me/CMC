@@ -12,6 +12,7 @@
 #include "integer.h"
 #include "User.h"
 #include "RTC.h"
+#include "MyRTC.h"
 #include "ff.h"
 #include "diskio.h"
 /************************* 本地变量 *************************/
@@ -19,7 +20,7 @@ static char sample_file_path[256];         // 采样文件路径
 static char sample_file_time[15];          // 采样文件创建时间戳
 static uint32_t sample_data_count = 0;     // 当前采样文件数据计数
 /************************* 宏 *************************/
-
+#define FILE_ONELINE_MAX                   50
 /************************* 全局变量 *************************/
 FATFS fs; 											//挂载文件系统
 FIL sample_file;                    // 采样数据文件对象
@@ -75,11 +76,11 @@ FRESULT create_new_sample_file(void)
 {
     FRESULT res;
     // 关闭当前文件（如果打开）
-    if (Sample_FileOpen>= 0)
-		{
+    if (Sample_FileOpen == FLAG_TRUE)
+	{
 		 f_close(&sample_file);
-		 Sample_FileOpen=0;
-	  }		 
+		 Sample_FileOpen=FLAG_FLASE;
+	}		 
     // 获取当前时间戳 (YYYYMMDDhhmmss)
     get_current_time_str(sample_file_time);
     // 构建文件路径
@@ -88,7 +89,7 @@ FRESULT create_new_sample_file(void)
     // 创建并打开新文件
     res=f_open(&sample_file,sample_file_path,FA_CREATE_ALWAYS | FA_WRITE);
     if (res != FR_OK) {return res;}
-    Sample_FileOpen=1;//置打开文件标志位
+    Sample_FileOpen=FLAG_TRUE;//置打开文件标志位
     sample_data_count = 0;// 重置数据计数器
     return FR_OK;
 }
@@ -99,7 +100,7 @@ FRESULT store_sample_data(float voltage)
     char line[64];
     
     // 每10条数据创建新文件
-    if (sample_data_count >= 10 || (Sample_FileOpen==0))//如果超过了十条，或是还没开始创建过文件
+    if (sample_data_count >= 10 || (Sample_FileOpen==FLAG_FLASE))//如果超过了十条，或是还没开始创建过文件
     {
         res = create_new_sample_file();//内部会打开文件并置标志位并将sample_data_count置零
 		  printf("成功再次打开文件\r\n");
@@ -107,8 +108,8 @@ FRESULT store_sample_data(float voltage)
     }
     rtc_register_sync_wait();
 	rtc_current_time_get(&rtc_initpara);//将RTC时间更新到结构体中
-	sprintf(line,"20%0.2x-%0.2x-%0.2x %0.2x:%0.2x:%0.2x ch0=%.1fV\n", 
-           rtc_initpara.year, rtc_initpara.month, rtc_initpara.date,
+	sprintf(line,"%d-%0.2x-%0.2x %0.2x:%0.2x:%0.2x ch0=%.1fV\n", 
+           CurrentYear, rtc_initpara.month, rtc_initpara.date,
            rtc_initpara.hour, rtc_initpara.minute, rtc_initpara.second,voltage);
     
     // 写入数据到文件
@@ -192,7 +193,8 @@ uint8_t SDToCycle(uint8_t DeCycle) {
     return (uint8_t)value;
 }
 // 将周期值保存到SD卡
-void CycleToSD(uint8_t cycle) {
+void CycleToSD(uint8_t cycle) 
+{
     FIL fdst;
     char buffer[32];
     UINT bw = 0;
@@ -266,55 +268,64 @@ UINT my_f_gets(char *buf, UINT len, FIL *fp) {
     return total_read;
 }
 //读取sd卡“config.ini”到flash
-void read_config_file(void) {
+void read_config_file(void) 
+{
     FIL file;
     FRESULT res;
-    char buffer[100];
+    char buffer[FILE_ONELINE_MAX];
     bool in_ratio_section = false;
     bool in_limit_section = false;
-
+    static uint8_t Flag_NextIsData=FLAG_FLASE;
     res = f_open(&file, "/config.ini", FA_READ);
-    if (res != FR_OK){
-		 f_close(&file);
-		 printf("输入<===conf\r\n");
-		 printf("\r\n输出===>config.ini file not found.\r\n");
-		 return;//打不开文件则直接回显
-	 }
-    // 解析文件内容，更新变比和阈值
-    while (my_f_gets(buffer, sizeof(buffer), &file) > 0) {
+    if (res != FR_OK)
+    {
+        f_close(&file);
+        printf("输入<===conf\r\n");
+        printf("\r\n输出===>config.ini file not found.\r\n");
+        return;//打不开文件则直接回显
+	}
+    
+    while (my_f_gets(buffer, sizeof(buffer), &file) > 0) // 解析文件内容，更新变比和阈值
+    {
         // 检查是否进入新的节
-        if (strstr(buffer, "[SampleRatio]") != NULL) {
+        if (strstr(buffer, "[Ratio]") != NULL) 
+        {
             in_ratio_section = true;
             in_limit_section = false;
+            Flag_NextIsData = FLAG_TRUE;
             continue;
-        } else if (strstr(buffer, "[SampleLimit]") != NULL) {
+        } 
+        else if (strstr(buffer, "[Limit]") != NULL) 
+        {
             in_ratio_section = false;
             in_limit_section = true;
+            Flag_NextIsData = FLAG_TRUE;
             continue;
         }
-        // 解析当前节中的参数
-        if (in_ratio_section && strstr(buffer, "Ch0 =") != NULL) {
-            sscanf(buffer, "Ch0 =%f", &SampleRatio);//更新全局变量
-            write_ratio_to_flash(SampleRatio);
-            printf("SampleRatio updated to %.1f\n", SampleRatio);
-        } else if (in_limit_section && strstr(buffer, "Ch0 =") != NULL) {
-            sscanf(buffer, "Ch0 =%.1f", &SampleLimit);//更新全局变量
-            write_limit_to_flash(SampleLimit);
-            printf("SampleLimit updated to %.1f\n", SampleLimit);
+        else if(Flag_NextIsData==FLAG_TRUE)
+        {
+            Flag_NextIsData = FLAG_FLASE;
+            // 解析当前节中的参数
+            if (in_ratio_section && strstr(buffer, "Ch0 =") != NULL) 
+            {
+                sscanf(buffer, "Ch0 =%f", &SampleRatio);//更新全局变量
+                write_ratio_to_flash(SampleRatio);
+                printf("SampleRatio updated to %.1f\n", SampleRatio);
+            } 
+            else if (in_limit_section && strstr(buffer, "Ch0 =") != NULL) 
+            {
+                sscanf(buffer, "Ch0 =%.1f", &SampleLimit);//更新全局变量
+                write_limit_to_flash(SampleLimit);
+                printf("SampleLimit updated to %.1f\n", SampleLimit);
+            }
         }
     }
     f_close(&file);
-	 printf("输入<===conf\r\n");
-	 printf("输出===>SampleRatio=%.1f\r\n", SampleRatio);
-	 printf("        SampleLimit=%.1f\r\n",SampleLimit);
-	 printf("        config read success\r\n");
+    printf("输入<===conf\r\n");
+    printf("输出===>SampleRatio=%.1f\r\n", SampleRatio);
+    printf("        SampleLimit=%.1f\r\n",SampleLimit);
+    printf("        config read success\r\n");
 }
 
-void test(void){
-	printf("the;");
-	f_open(&sample_file, "0:/sample/myddx.txt", FA_WRITE | FA_CREATE_ALWAYS);
-	f_close(&sample_file);
-	printf("测试文件运行");
-}
 
 

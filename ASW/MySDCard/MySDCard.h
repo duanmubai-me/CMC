@@ -25,6 +25,6 @@ void CycleToSD(uint8_t cycle);
 uint8_t SDToCycle(uint8_t DeCycle);
 
 UINT my_f_gets(char *buf, UINT len, FIL *fp);
-void test(void);
+void read_config_file(void);
 
 #endif

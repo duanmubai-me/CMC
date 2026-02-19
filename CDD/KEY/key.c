@@ -6,28 +6,13 @@
 #include "gd32f4xx_syscfg.h"
 #include "gd32f4xx_misc.h"
 #include "gd32f4xx_timer.h"
-#include "LED.h"
 #include "User.h"
 #include "CfgManage.h"
-#include "MySDCard.h"
 /************************* 本地变量 *************************/
-typedef enum {
-    KEY_STATE_RELEASED = 0,  // 释放状态
-    KEY_STATE_PRESSED,       // 按下状态
-    KEY_STATE_LONG_PRESSED   // 长按状态
-} KeyState;
-
-typedef struct {
-	 KeyState state;
-    uint8_t long_press_flag;// 长按标志
-    uint8_t short_press_flag;// 短按标志
-	 uint8_t key_current_state;//当前状态
-	 uint8_t key_last_state ;	//初次状态
-} KeyData;
-static KeyData key[5]={0};//0号位存在异常不放按键
 static uint16_t KeyPressTimeCnt;//用以鉴别长短按
 /************************* 宏 *************************/
 /************************* 全局变量 *************************/
+KeyData key[5]={0};//0号位存在异常不放按键
 /************************* 本地函数 *************************/
 /************************* 函数接口 *************************/
 void KEY_Init(void)//用D11-D14分别做KEY1到KEY4的按键检测
@@ -78,21 +63,7 @@ void KeyScanTask(void)//按键扫描
 	 }	
 }
 
-void KeyToAction(void)//执行按键所对应动作,需在while反复调用
-{
-	if(key[1].short_press_flag)
-	{
-		key[1].short_press_flag=0;
-		(PeriodSampState>0)?(PeriodSampState=0):(PeriodSampState=1);//反转采样开关状态,具体对应操作在定时服务函数里面体现
-		if(PeriodSampState==0) ResetSampPage();//从开始态转换到结束态以后显示停止界面
-	}
-//	if(key[1].long_press_flag) {//};可选的长按，暂不用,其他按钮同
-	//更改变比保存至sd卡以达到上电不丢失;
-	if(key[2].short_press_flag) {key[2].short_press_flag=0;SampleCycle=5;CycleToSD(SampleCycle);}
-	if(key[3].short_press_flag) {key[3].short_press_flag=0;SampleCycle=10;CycleToSD(SampleCycle);}
-	if(key[4].short_press_flag) {key[4].short_press_flag=0;SampleCycle=15;CycleToSD(SampleCycle);}
-	
-}
+
 
 //外部中断配置
 void EXTI_PIN_Init(void)
