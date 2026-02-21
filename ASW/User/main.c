@@ -44,9 +44,9 @@ static void UsrFunction(void)
 {
 	while(1)
 	{
-		if(_10msTaskFlag == TASK_FLAG_ON)
+		if(_10msTaskFlag == FLAG_TRUE)
 		{
-			_10msTaskFlag=TASK_FLAG_OFF;
+			_10msTaskFlag=FLAG_FLASE;
 			KeyScanTask();
 			SampTask();
 		}

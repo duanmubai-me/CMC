@@ -8,18 +8,24 @@
 /************************* 结构体 *************************/
 
 /************************* 宏 *************************/
+#define FILE_OPEN_NORMAL        1U
+#define FILE_OPEN_OVER_LIMIT    2U
+#define FILE_OPEN_LOG           4U
+#define FILE_OPEN_HIDE          8U
 
-
+#define IS_FILE_OPEN(fp) ((fp != NULL && (fp)->fs != NULL) ? 1 : 0)
 /************************* 全局变量 *************************/
-extern FATFS fs;//若不是全局变量会有问题
-extern FIL sample_file; 
-extern uint8_t Sample_FileOpen;
-extern uint8_t file_system_mounted; // 文件系统挂载状态
+extern FATFS FileSystem; //挂载文件系统
+
+extern FIL SampleFile_normal;
+extern FIL SampleFile_overLimit;  
+extern FIL SampleFile_hide;  
+
 /************************* 函数接口 *************************/
 FRESULT init_filesystem(void);//初始化
-FRESULT create_new_sample_file(void);
-FRESULT store_sample_data(float voltage);
-void storage_deinit(void);
+FRESULT OpenNewFile(uint8_t StoreType);
+FRESULT Store_sampleData(float voltage);
+FRESULT Store_log(const char *log_str);
 
 void CycleToSD(uint8_t cycle);
 uint8_t SDToCycle(uint8_t DeCycle);

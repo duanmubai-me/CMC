@@ -8,12 +8,12 @@
 #include "User.h"
 #include "MyRTC.h"
 #include "ADC.h"
+#include "MySDCard.h"
 /************************* 本地变量 *************************/
-
-/************************* 宏 *************************/
 
 /************************* 全局变量 *************************/
 
+/************************* 宏 *************************/
 
 /************************* 本地函数 *************************/
 
@@ -21,16 +21,21 @@
 void ADCPerioSampPage(void)//一个采样周期调用一次
 {
 	char buffer1[32];
-	if(over_limit==FLAG_FLASE)//未超限就正常显示
+	if(!HAS_STATE(STATE_OVER_LIMIT))//未超限就正常显示
 	{
 		LED2_OFF();//熄灭LED2
-		if(hide_mode == FLAG_TRUE) UartShowHideTime();
+		if(HAS_STATE(STATE_HIDE))
+		{
+			UartShowHide();
+		}
 		else 
 		{
-			printf("    ");rtc_show_time();
+			rtc_currentTimetoStr(buffer1);
+			printf("    %s",buffer1);
 			printf(" ch0=%.1fV\r\n",Vol_Value);
 		}
 		sprintf(buffer1,"%0.2x:%0.2x:%0.2x\r\n",rtc_initpara.hour, rtc_initpara.minute, rtc_initpara.second);
+		OLED_Clear();
 		OLED_ShowString(0,1,buffer1, 16);
 		sprintf(buffer1,"%.2fV",Vol_Value);
 		OLED_ShowString(0,16,buffer1, 16);
@@ -41,9 +46,17 @@ void ADCPerioSampPage(void)//一个采样周期调用一次
 		OLED_Clear();//未做要求则不显示
 		LED2_ON();//点亮LED2
 		printf("输出===>");
-		rtc_show_time();
-		printf(" ch0=%.1fV\r\n",Vol_Value);
-		printf("OverLimit(%.2f)!\r\n        ",SampleLimit);
+		if(HAS_STATE(STATE_HIDE))
+		{
+			UartShowHide();
+		}
+		else
+		{
+			rtc_currentTimetoStr(buffer1);
+
+			printf("%s ch0=%.1fV\r\n",buffer1,Vol_Value);
+			printf("OverLimit(%.2f)!\r\n        ",SampleLimit);
+		}
 	}
 }
 //设置变比页面
@@ -52,11 +65,16 @@ void SetRatioPage(void)
 	printf("输入<===ratio\r\n");
 	printf("输出===>Ratio=%.2f\r\n",SampleRatio);
 	printf("       Input value(0~100):\r\n");
-	printf("输入<==="); float NewRatio=parse_float_from_uart();//从串口接收浮点数
-	if(Set_Ratio(NewRatio))//对Ratio进行检验
+	printf("输入<==="); 
+	float NewRatio=parse_float_from_uart();//从串口接收浮点数
+	if(Set_Ratio(NewRatio) == RETURN_OK)//对Ratio进行检验
 	{
-	  printf("\r\n输出===>SampleRatio modifield success\r\n");
-	  printf("       Ratio = %.1f",NewRatio);
+		printf("\r\n输出===>SampleRatio modifield success\r\n");
+		printf("       Ratio = %.1f",NewRatio);
+
+		char buf[35];
+		sprintf(buf,"ratio config success to %.2f",NewRatio);
+		Store_log(buf);
 	}
 	else
 	{
@@ -64,44 +82,49 @@ void SetRatioPage(void)
 	  printf("      Ratio = %.1f",SampleRatio);
 	}
 }
-//设置阈值界面 2（3）
+//设置阈值界面
 void SetLimitPage(void)
 {
 	printf("输入<===limit\r\n");
 	printf("输出===>limit=%.1f\r\n",SampleLimit);
 	printf("       Input value(0~500):\r\n");
 	printf("输入<===");  float NewLimit=parse_float_from_uart();
-	if(Set_Limit(NewLimit))
+	if(Set_Limit(NewLimit) == RETURN_OK)
 	{
-	  printf("输出===>limit modifield success\r\n");
-	  printf("      Limit= %.1f",NewLimit);
+		printf("输出===>limit modifield success\r\n");
+		printf("      Limit= %.1f",NewLimit);
+
+		char buf[35];
+		sprintf(buf,"Limit config success to %.2f",NewLimit);
+		Store_log(buf);
 	}
 	else
 	{
 	  printf("输出===>limit invalid\r\n");
-	  printf("      Limit= %.1f",SampleLimit);//上一个值
+	  printf("      Limit= %.1f",SampleLimit);
 	}
 }
 // 鉴别新输入变比有效性，返回值为是否成功
 bool Set_Ratio(float new_ratio) {
     if(new_ratio >= 0 && new_ratio <= 100U) 
-	 {
+	{
         SampleRatio = new_ratio;
-        return 1;
+        return RETURN_OK;
     } 
 	else
 	{
-		return 0;
+		return RETURN_ERROR;
 	}
 }
 // 鉴别新输入阈值有效性，返回值为是否成功
-bool Set_Limit(float new_limit) {
+bool Set_Limit(float new_limit) 
+{
     if(new_limit >= 0 && new_limit <= 500U) 
 	 {
         SampleLimit = new_limit;
-        return 1;
+        return RETURN_OK;
     } 
-	else return 0;
+	else return RETURN_ERROR;
 }
 void CfgSavePage(void)
 {
@@ -154,4 +177,21 @@ void UnUidePage(void)
 {
 	printf("\r\n输入<===unhide\r\n");
 	printf("\r\n输出===>");
+}
+
+//串口回显隐码
+void UartShowHide(void)
+{
+	char buf[10];
+	rtc_register_sync_wait();
+	rtc_current_time_get(&rtc_initpara);
+	generate_hide_data(rtc_initpara,Vol_Value,buf);
+    if(!HAS_STATE(STATE_OVER_LIMIT))
+    {
+        printf("%s\r\n        ",buf);
+    }
+    else
+    {
+        printf("%s*\r\n        ",buf);
+    }
 }

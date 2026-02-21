@@ -15,27 +15,53 @@
 #include "MyRTC.h"
 #include "ff.h"
 #include "diskio.h"
+#include "User.h"
 /************************* 本地变量 *************************/
-static char sample_file_path[256];         // 采样文件路径
+static char sample_file_path[100];         // 采样文件路径
 static char sample_file_time[15];          // 采样文件创建时间戳
-static uint32_t sample_data_count = 0;     // 当前采样文件数据计数
+
+static uint8_t FileDataCnt_normal = 0;     // 采样文件内记录数据数
+static uint8_t FileDataCnt_overLimit = 0;     // 采样文件内记录数据数
+static uint8_t FileDataCnt_hide= 0;     // 采样文件内记录数据数
+
 /************************* 宏 *************************/
 #define FILE_ONELINE_MAX                   50
+
 /************************* 全局变量 *************************/
-FATFS fs; 											//挂载文件系统
-FIL sample_file;                    // 采样数据文件对象
-uint8_t Sample_FileOpen=0;				//是否在打开文件
-uint8_t file_system_mounted=0;		//挂载状态
+FATFS FileSystem; 											//挂载文件系统
+
+FIL SampleFile_normal;
+FIL SampleFile_overLimit;
+FIL SampleFile_log;
+FIL SampleFile_hide;  
 
 /************************* 本地函数 *************************/
-
+// 获取当前时间字符串 (YYYYMMDDhhmmss格式)
+static void get_current_time_str(char *time_str) {
+	rtc_parameter_struct rtc;
+    rtc_current_time_get(&rtc);
+    
+    // 年: 2000 + BCD值
+    uint16_t year;
+    if(CurrentYear == YEAR_OVER_2000)
+    {
+        year = 2000 + BCD2DEC(rtc.year);
+    }
+    else
+    {
+        year=CurrentYear;
+    }
+    snprintf(time_str, 15, "%04d%02d%02d%02d%02d%02d", 
+             year, BCD2DEC(rtc.month), BCD2DEC(rtc.date), 
+             BCD2DEC(rtc.hour), BCD2DEC(rtc.minute), BCD2DEC(rtc.second));
+}
 /************************* 函数接口 *************************/
 FRESULT init_filesystem(void) 
 {//初始化系统
 	uint16_t k = 5;//重试次数
 	DSTATUS state = 0;//记录初始化结果
 	
-    FRESULT res;
+    FRESULT res = FR_OK;
 	//配置中断控制器，先开启sdio中断
    nvic_irq_enable(SDIO_IRQn, 1, 1);					// 使能SDIO中断，优先级为0 1	SDIO_IRQHandler
 	do
@@ -44,101 +70,149 @@ FRESULT init_filesystem(void)
 	}while((state != 0) && (--k));			//如果初始化失败，重试最多k次，成功后state为0
 	if(state!=RES_OK) return FR_NOT_READY;//初始化失败
     
-    // 挂载文件系统
-    res = f_mount(0,&fs);
-    if (res != FR_OK) {
-        return res;
-    }
-	 // 创建sample文件夹
-    res = f_mkdir("0:/sample");
-    if (res != FR_OK && res != FR_EXIST) {
-        return res;
-    }
-    return FR_OK;
-}
-// 获取当前时间字符串 (YYYYMMDDhhmmss格式)
-void get_current_time_str(char *time_str) {
-	 rtc_parameter_struct rtc;
-    rtc_current_time_get(&rtc);
-    
-    // 年: 2000 + BCD值
-    uint16_t year = 2000 + ((rtc.year >> 4) * 10) + (rtc.year & 0x0F);
-    uint8_t month = ((rtc.month >> 4) * 10) + (rtc.month & 0x0F);
-    uint8_t day = ((rtc.date >> 4) * 10) + (rtc.date & 0x0F);
-    uint8_t hour = ((rtc.hour >> 4) * 10) + (rtc.hour & 0x0F);
-    uint8_t min = ((rtc.minute >> 4) * 10) + (rtc.minute & 0x0F);
-    uint8_t sec = ((rtc.second >> 4) * 10) + (rtc.second & 0x0F);
-    snprintf(time_str, 15, "%04d%02d%02d%02d%02d%02d", 
-             year, month, day, hour, min, sec);
-}
-
-FRESULT create_new_sample_file(void)
-{
-    FRESULT res;
-    // 关闭当前文件（如果打开）
-    if (Sample_FileOpen == FLAG_TRUE)
+    res |= f_mount(0,&FileSystem);// 挂载文件系统
+	 
+    res |= f_mkdir("0:/sample");// 创建sample文件夹
+    res |= f_mkdir("0:/overLimit");// 创建overLimit文件夹
+    res |= f_mkdir("0:/log");// 创建log文件夹
+    res |= f_mkdir("0:/hideData");// 创建overLimit文件夹
+    if (res == FR_EXIST) 
 	{
-		 f_close(&sample_file);
-		 Sample_FileOpen=FLAG_FLASE;
-	}		 
-    // 获取当前时间戳 (YYYYMMDDhhmmss)
-    get_current_time_str(sample_file_time);
-    // 构建文件路径
-    sprintf(sample_file_path, "0:/sample/sampleData%s.txt", sample_file_time);
-    
-    // 创建并打开新文件
-    res=f_open(&sample_file,sample_file_path,FA_CREATE_ALWAYS | FA_WRITE);
-    if (res != FR_OK) {return res;}
-    Sample_FileOpen=FLAG_TRUE;//置打开文件标志位
-    sample_data_count = 0;// 重置数据计数器
-    return FR_OK;
-}
-
-FRESULT store_sample_data(float voltage)
-{
-    FRESULT res;
-    char line[64];
-    
-    // 每10条数据创建新文件
-    if (sample_data_count >= 10 || (Sample_FileOpen==FLAG_FLASE))//如果超过了十条，或是还没开始创建过文件
-    {
-        res = create_new_sample_file();//内部会打开文件并置标志位并将sample_data_count置零
-		  printf("成功再次打开文件\r\n");
-        if (res != FR_OK) return res;
+        return FR_OK;
     }
-    rtc_register_sync_wait();
-	rtc_current_time_get(&rtc_initpara);//将RTC时间更新到结构体中
-	sprintf(line,"%d-%0.2x-%0.2x %0.2x:%0.2x:%0.2x ch0=%.1fV\n", 
-           CurrentYear, rtc_initpara.month, rtc_initpara.date,
-           rtc_initpara.hour, rtc_initpara.minute, rtc_initpara.second,voltage);
-    
-    // 写入数据到文件
-    UINT bytesWritten;
-    res = f_write(&sample_file, line, strlen(line), &bytesWritten);
-    
-    // 写入成功则更新计数
-    if (res == FR_OK )
+    else
     {
-        sample_data_count++;
-        // 立即同步确保数据写入物理介质
-        f_sync(&sample_file);
+        return res;
     } 
-	 printf("sample:%d",res);
+}
+FRESULT OpenNewFile(uint8_t StoreType)
+{
+    FRESULT res = FR_OK;
+    get_current_time_str(sample_file_time);// 获取当前时间 (YYYYMMDDhhmmss)
+    if(StoreType == FILE_OPEN_NORMAL)
+    {
+        sprintf(sample_file_path, "0:/sample/sampleData%s.txt", sample_file_time);// 构建文件路径
+        res |= f_open(&SampleFile_normal,sample_file_path,FA_CREATE_ALWAYS | FA_WRITE);// 创建并打开新文件
+        if(res == FR_OK)
+        {
+            FileDataCnt_normal=0;
+        }
+    }
+    else if(StoreType == FILE_OPEN_OVER_LIMIT)
+    {
+        sprintf(sample_file_path, "0:/overLimit/overLimit%s.txt", sample_file_time);// 构建文件路径
+        res|=f_open(&SampleFile_overLimit,sample_file_path,FA_CREATE_ALWAYS | FA_WRITE);// 创建并打开新文件
+        if(res == FR_OK)
+        {
+            FileDataCnt_overLimit=0;
+        }
+    }
+    else if(StoreType == FILE_OPEN_LOG)
+    {
+        sprintf(sample_file_path, "0:/log/log%d.txt", power_on_count);// 构建文件路径
+        res|=f_open(&SampleFile_log,sample_file_path,FA_CREATE_ALWAYS | FA_WRITE);// 创建并打开新文件
+    }
+    else if(StoreType == FILE_OPEN_HIDE)
+    {
+        sprintf(sample_file_path, "0:/hideData/hideData%s.txt", sample_file_time);// 构建文件路径
+        res|=f_open(&SampleFile_hide,sample_file_path,FA_CREATE_ALWAYS | FA_WRITE);// 创建并打开新文件
+        if(res == FR_OK)
+        {
+            FileDataCnt_hide=0;
+        }
+    }
     return res;
 }
-/**
-  * @brief 反初始化存储系统
-  */
-void storage_deinit(void)
+// 提取公共写入逻辑
+static FRESULT write_sample_data(FIL *file, uint8_t *counter, const char *line, UINT line_len) 
 {
-    // 关闭当前文件
-    if (sample_file.fs != 0) {
-        f_close(&sample_file);
-        sample_file.fs = 0;
-    }
-	  f_mount(0, NULL); // 卸载文件系统
-}
+    FRESULT res = FR_OK;
+    UINT bytes_written;
 
+    // 检查文件是否已打开
+    if (!IS_FILE_OPEN(file)) 
+    {
+        return FR_INVALID_OBJECT;
+    }
+
+    // 写入数据
+    res = f_write(file, line, line_len, &bytes_written);
+    if (res != FR_OK || bytes_written != line_len) {
+        printf("Failed to write data to file.\n");
+        return res;
+    }
+
+    // 更新计数器
+    (*counter)++;
+    f_sync(file); // 立即同步确保数据写入物理介质
+    return FR_OK;
+}
+FRESULT Store_sampleData(float voltage) 
+{
+    FRESULT res = FR_OK;
+    char line[64];
+
+    if (HAS_STATE(STATE_SAMPLE) && (!HAS_STATE(STATE_OVER_LIMIT))) // 正常采样状态
+    {
+        if (FileDataCnt_normal >= 10) // 如果超过十条
+        { 
+            FileDataCnt_normal = 0;
+            res |= OpenNewFile(FILE_OPEN_NORMAL);
+        }
+
+        char buf[30];
+        rtc_currentTimetoStr(buf);
+        snprintf(line, sizeof(line), "%s %.1f\n",buf,voltage);
+        res |= write_sample_data(&SampleFile_normal, &FileDataCnt_normal, line, strlen(line));
+    }
+    else if (HAS_STATE(STATE_OVER_LIMIT)) // 超限采样状态
+    {
+        if (FileDataCnt_overLimit >= 10) // 如果超过十条
+        { 
+            FileDataCnt_overLimit = 0;
+            res |= OpenNewFile(FILE_OPEN_OVER_LIMIT);
+        }
+        
+        char buf[30];
+        rtc_currentTimetoStr(buf);
+        snprintf(line, sizeof(line), "%s %dV limit %dV\n",buf,
+                 (uint16_t)voltage, (uint16_t)SampleLimit);
+        res |= write_sample_data(&SampleFile_overLimit, &FileDataCnt_overLimit, line, strlen(line));
+    }
+    // 加密状态
+    else if (HAS_STATE(STATE_HIDE)) 
+    {
+        if (FileDataCnt_hide >= 10) 
+        { // 如果超过十条
+            FileDataCnt_hide = 0;
+            res |= OpenNewFile(FILE_OPEN_HIDE);
+        }
+
+        char buf1[10];generate_hide_data(rtc_initpara, voltage, buf1); 
+        char buf2[30];rtc_currentTimetoStr(buf2);
+        snprintf(line, sizeof(line), "%s ch0=%.1fV\n hide:%s",buf2, voltage, buf1);
+
+        res |= write_sample_data(&SampleFile_hide, &FileDataCnt_hide, line, strlen(line));
+    }
+
+    return res;
+}
+FRESULT Store_log(const char *log_str)
+{
+    FRESULT res = FR_OK;
+    char line[128];
+
+    char buf[30];
+    rtc_currentTimetoStr(buf);
+    sprintf(line,"%s %s\n",buf,log_str);
+    // 写入数据到文件
+    UINT bytesWritten;
+    if(IS_FILE_OPEN(&SampleFile_log))
+    {
+        res |= f_write(&SampleFile_log,line, strlen(line), &bytesWritten);
+    }
+    return res;
+}
 //读取 周期 变量（带默认值）
 uint8_t SDToCycle(uint8_t DeCycle) {
     FIL fsrc;
@@ -204,7 +278,8 @@ void CycleToSD(uint8_t cycle)
     
     // 打开文件
     result = f_open(&fdst, "0:/cycle.txt", FA_CREATE_ALWAYS | FA_WRITE);
-    if (result != FR_OK) {
+    if (result != FR_OK) 
+    {
         printf("创建文件失败: %d\n", result);
         return;
     }
@@ -314,7 +389,7 @@ void read_config_file(void)
             } 
             else if (in_limit_section && strstr(buffer, "Ch0 =") != NULL) 
             {
-                sscanf(buffer, "Ch0 =%.1f", &SampleLimit);//更新全局变量
+                sscanf(buffer, "Ch0 =%f", &SampleLimit);//更新全局变量
                 write_limit_to_flash(SampleLimit);
                 printf("SampleLimit updated to %.1f\n", SampleLimit);
             }

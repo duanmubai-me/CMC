@@ -35,6 +35,7 @@ OF SUCH DAMAGE.
 #include "gd32f4xx_it.h"
 #include "systick.h"
 #include "MyUsart.h"
+#include "sdcard.h"
 #include "User.h"
 
 /*!
@@ -146,4 +147,8 @@ void USART0_IRQHandler(void)
 void TIMER5_DAC_IRQHandler(void)
 {
 	TimerIRQCallBackForTask();
+}
+void SDIO_IRQHandler(void)
+{
+    sd_interrupts_process();
 }

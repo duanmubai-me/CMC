@@ -26,6 +26,7 @@ void CycleAdjustPage(void);
 
 void HidePage(void);
 void UnUidePage(void);
+void UartShowHide(void);
 #endif
 
 

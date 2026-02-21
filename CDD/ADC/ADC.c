@@ -47,12 +47,15 @@ void ADC_Init(void)
 }
 float ReadADCValue(void)//一个周期调用一次
 {
-		adc_flag_clear(ADC0,ADC_FLAG_EOC);  				//  清除结束标志
-		while(SET != adc_flag_get(ADC0,ADC_FLAG_EOC)){}  	//  获取转换结束标志
-			
-    float value=(float)ADC_RDATA(ADC0)*SampleRatio*3.3/4095.0;
-		 if(value*SampleRatio>SampleLimit) over_limit=FLAG_TRUE;//置超限标志位
-		 else over_limit=FLAG_FLASE;//恢复正常标志
-       return value;    		// 读取ADC数据并转为电压
+	adc_flag_clear(ADC0,ADC_FLAG_EOC);  				//  清除结束标志
+	while(SET != adc_flag_get(ADC0,ADC_FLAG_EOC)){}  	//  获取转换结束标志
+
+	float value = (float)ADC_RDATA(ADC0) * SampleRatio * 3.3f / 4095.0f;
+	if(value*SampleRatio>SampleLimit) 
+	{
+		SET_STATE(STATE_OVER_LIMIT);//置超限标志位
+	}
+	else CLR_STATE(STATE_OVER_LIMIT);//恢复正常标志
+	return value;    		// 读取ADC数据并转为电压
 }
 
