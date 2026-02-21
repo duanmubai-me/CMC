@@ -21,6 +21,10 @@ extern FIL SampleFile_normal;
 extern FIL SampleFile_overLimit;  
 extern FIL SampleFile_hide;  
 
+extern uint8_t FileDataCnt_normal ;     // 采样文件内记录数据数
+extern uint8_t FileDataCnt_overLimit ;     // 采样文件内记录数据数
+extern uint8_t FileDataCnt_hide;     // 采样文件内记录数据数
+
 /************************* 函数接口 *************************/
 FRESULT init_filesystem(void);//初始化
 FRESULT OpenNewFile(uint8_t StoreType);

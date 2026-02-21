@@ -20,10 +20,6 @@
 static char sample_file_path[100];         // 采样文件路径
 static char sample_file_time[15];          // 采样文件创建时间戳
 
-static uint8_t FileDataCnt_normal = 0;     // 采样文件内记录数据数
-static uint8_t FileDataCnt_overLimit = 0;     // 采样文件内记录数据数
-static uint8_t FileDataCnt_hide= 0;     // 采样文件内记录数据数
-
 /************************* 宏 *************************/
 #define FILE_ONELINE_MAX                   50
 
@@ -34,6 +30,10 @@ FIL SampleFile_normal;
 FIL SampleFile_overLimit;
 FIL SampleFile_log;
 FIL SampleFile_hide;  
+
+uint8_t FileDataCnt_normal = 0;     // 采样文件内记录数据数
+uint8_t FileDataCnt_overLimit = 0;     // 采样文件内记录数据数
+uint8_t FileDataCnt_hide= 0;     // 采样文件内记录数据数
 
 /************************* 本地函数 *************************/
 // 获取当前时间字符串 (YYYYMMDDhhmmss格式)
@@ -134,7 +134,6 @@ static FRESULT write_sample_data(FIL *file, uint8_t *counter, const char *line, 
     {
         return FR_INVALID_OBJECT;
     }
-
     // 写入数据
     res = f_write(file, line, line_len, &bytes_written);
     if (res != FR_OK || bytes_written != line_len) {
@@ -151,36 +150,8 @@ FRESULT Store_sampleData(float voltage)
 {
     FRESULT res = FR_OK;
     char line[64];
-
-    if (HAS_STATE(STATE_SAMPLE) && (!HAS_STATE(STATE_OVER_LIMIT))) // 正常采样状态
-    {
-        if (FileDataCnt_normal >= 10) // 如果超过十条
-        { 
-            FileDataCnt_normal = 0;
-            res |= OpenNewFile(FILE_OPEN_NORMAL);
-        }
-
-        char buf[30];
-        rtc_currentTimetoStr(buf);
-        snprintf(line, sizeof(line), "%s %.1f\n",buf,voltage);
-        res |= write_sample_data(&SampleFile_normal, &FileDataCnt_normal, line, strlen(line));
-    }
-    else if (HAS_STATE(STATE_OVER_LIMIT)) // 超限采样状态
-    {
-        if (FileDataCnt_overLimit >= 10) // 如果超过十条
-        { 
-            FileDataCnt_overLimit = 0;
-            res |= OpenNewFile(FILE_OPEN_OVER_LIMIT);
-        }
-        
-        char buf[30];
-        rtc_currentTimetoStr(buf);
-        snprintf(line, sizeof(line), "%s %dV limit %dV\n",buf,
-                 (uint16_t)voltage, (uint16_t)SampleLimit);
-        res |= write_sample_data(&SampleFile_overLimit, &FileDataCnt_overLimit, line, strlen(line));
-    }
-    // 加密状态
-    else if (HAS_STATE(STATE_HIDE)) 
+    
+    if (HAS_STATE(STATE_HIDE)) // 加密状态
     {
         if (FileDataCnt_hide >= 10) 
         { // 如果超过十条
@@ -194,7 +165,33 @@ FRESULT Store_sampleData(float voltage)
 
         res |= write_sample_data(&SampleFile_hide, &FileDataCnt_hide, line, strlen(line));
     }
+    else if (HAS_STATE(STATE_SAMPLE) && (!HAS_STATE(STATE_OVER_LIMIT))) // 正常采样状态
+    {
+        if (FileDataCnt_normal >= 10) // 如果超过十条
+        { 
+            FileDataCnt_normal = 0;
+            res |= OpenNewFile(FILE_OPEN_NORMAL);
+        }
 
+        char buf[30];
+        rtc_currentTimetoStr(buf);
+        snprintf(line, sizeof(line), "%s %.1f\n",buf,voltage);
+        res |= write_sample_data(&SampleFile_normal, &FileDataCnt_normal, line, strlen(line));
+    }
+    if (HAS_STATE(STATE_SAMPLE) && HAS_STATE(STATE_OVER_LIMIT)) // 超限采样状态
+    {
+        if (FileDataCnt_overLimit >= 10) // 如果超过十条
+        { 
+            FileDataCnt_overLimit = 0;
+            res |= OpenNewFile(FILE_OPEN_OVER_LIMIT);
+        }
+        
+        char buf[30];
+        rtc_currentTimetoStr(buf);
+        snprintf(line, sizeof(line), "%s %dV limit %dV\n",buf,
+                (uint16_t)voltage, (uint16_t)SampleLimit);
+        res |= write_sample_data(&SampleFile_overLimit, &FileDataCnt_overLimit, line, strlen(line));
+    }
     return res;
 }
 FRESULT Store_log(const char *log_str)
@@ -210,6 +207,7 @@ FRESULT Store_log(const char *log_str)
     if(IS_FILE_OPEN(&SampleFile_log))
     {
         res |= f_write(&SampleFile_log,line, strlen(line), &bytesWritten);
+        f_sync(&SampleFile_log); // 立即同步确保数据写入物理介质
     }
     return res;
 }
@@ -235,7 +233,7 @@ uint8_t SDToCycle(uint8_t DeCycle) {
     }
     
     //  读取文件内容
-	 f_lseek(&fsrc,0);//指针移到开头
+	f_lseek(&fsrc,0);//指针移到开头
     result = f_read(&fsrc, buffer, sizeof(buffer) - 1, &br);
     f_close(&fsrc);
 	 

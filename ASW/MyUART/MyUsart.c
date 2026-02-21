@@ -27,18 +27,19 @@ void MyUsartInit(void)
 	// 初始化缓冲区
     rx_buf.head = 0;
     rx_buf.tail = 0;
-	  rx_buf.overflow = 0;
+	rx_buf.overflow = 0;
     memset(rx_buf.buffer, 0, UART_RX_BUF_SIZE);
 }
-//接收中断服务回调函数
+//串口接收中断服务回调函数
 void USART0_IRQCallBack(void)
 {
-  if(RESET != usart_interrupt_flag_get(USART0, USART_INT_FLAG_RBNE))
-	{
-		uint8_t data = usart_data_receive(USART0);
+    if(RESET != usart_interrupt_flag_get(USART0, USART_INT_FLAG_RBNE))
+    {
+        uint8_t data = usart_data_receive(USART0);
         uint16_t next = (rx_buf.head + 1) % UART_RX_BUF_SIZE;
         
-        if(next == rx_buf.tail) {
+        if(next == rx_buf.tail) 
+        {
             // 缓冲区溢出时设置标志位，但继续覆盖最旧数据
             rx_buf.overflow = 1;
             rx_buf.tail = (rx_buf.tail + 1) % UART_RX_BUF_SIZE; // 丢弃最旧数据
@@ -52,8 +53,8 @@ void USART0_IRQCallBack(void)
 // 检查是否有完整命令 (包含错误恢复机制)
 uint8_t uart_rx_ready(void) 
 {
-    // 如果有溢出标志，强制重置缓冲区
-    if(rx_buf.overflow) {
+    if(rx_buf.overflow) // 如果有溢出标志，强制重置缓冲区
+    {
         rx_buf.tail = rx_buf.head;  // 丢弃所有数据
         rx_buf.overflow = 0;
         return 0;
@@ -91,7 +92,8 @@ uint8_t uart_rx_ready(void)
                        (end_pos - rx_buf.tail) : 
                        (UART_RX_BUF_SIZE - rx_buf.tail + end_pos);
     
-    if(data_len > (UART_RX_BUF_SIZE * 3 / 4) && has_content) {
+    if(data_len > (UART_RX_BUF_SIZE * 3 / 4) && has_content) 
+    {
         return 1;  // 强制处理长命令
     }
     

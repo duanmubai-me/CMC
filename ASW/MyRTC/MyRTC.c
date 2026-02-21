@@ -107,21 +107,23 @@ static uint32_t rtc_to_unixtime(rtc_parameter_struct rtc)
     // 转换UTC时间
     return (uint32_t)mktime(&timeinfo);
 }
-// 电压编码函数
+// 电压编码函数（按小数点后两位精度处理）
 static void voltage_to_hex(float voltage, uint8_t *hex) 
 {
-    // 分离整数和小数部分
+    // 1. 分离整数部分
     uint16_t integer_part = (uint16_t)voltage;
-    float fractional = voltage - integer_part;
-    
-    // 计算小数部分（0.5 * 65536 = 32768）
-    uint16_t fractional_part = (uint16_t)(fractional * 65536.0f + 0.5f); // 四舍五入
-    
-    // 高位在前存储（Big-Endian）
-    hex[0] = (integer_part >> 8) & 0xFF; // 整数高字节
-    hex[1] = integer_part & 0xFF;        // 整数低字节
-    hex[2] = (fractional_part >> 8) & 0xFF; // 小数高字节
-    hex[3] = fractional_part & 0xFF;       // 小数低字节
+
+    // 2. 提取小数点后两位
+    uint8_t fractional_two_digits = (uint8_t)((voltage * 100.0f + 0.5f) - (integer_part * 100)); // 四舍五入
+
+    // 3. 将两位小数部分映射到 0~65535 范围
+    uint16_t fractional_mapped = (uint16_t)((fractional_two_digits * 65536.0f / 100.0f) + 0.5f); // 四舍五入
+
+    // 4. 高位在前存储（Big-Endian）
+    hex[0] = (integer_part >> 8) & 0xFF;         // 整数高字节
+    hex[1] = integer_part & 0xFF;                // 整数低字节
+    hex[2] = (fractional_mapped >> 8) & 0xFF;    // 小数高字节
+    hex[3] = fractional_mapped & 0xFF;           // 小数低字节
 }
 /************************* 函数接口 *************************/
 // 设置RTC时间

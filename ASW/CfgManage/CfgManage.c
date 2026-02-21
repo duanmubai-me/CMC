@@ -4,11 +4,9 @@
 #include "gd32f4xx_gpio.h" 
 #include "OLED.h"
 #include "LED.h"
-#include "MyFlash.h"
 #include "User.h"
 #include "MyRTC.h"
 #include "ADC.h"
-#include "MySDCard.h"
 /************************* 本地变量 *************************/
 
 /************************* 全局变量 *************************/
@@ -32,8 +30,9 @@ void ADCPerioSampPage(void)//一个采样周期调用一次
 		{
 			rtc_currentTimetoStr(buffer1);
 			printf("    %s",buffer1);
-			printf(" ch0=%.1fV\r\n",Vol_Value);
+			printf(" ch0=%.2fV\r\n",Vol_Value);
 		}
+		//OLED显示
 		sprintf(buffer1,"%0.2x:%0.2x:%0.2x\r\n",rtc_initpara.hour, rtc_initpara.minute, rtc_initpara.second);
 		OLED_Clear();
 		OLED_ShowString(0,1,buffer1, 16);
@@ -60,43 +59,34 @@ void ADCPerioSampPage(void)//一个采样周期调用一次
 	}
 }
 //设置变比页面
-void SetRatioPage(void)
+void SetRatioPage(uint8_t IsSetSuccess,float NewRatio)
 {
-	printf("输入<===ratio\r\n");
+	printf("\r\n输入<===ratio\r\n");
 	printf("输出===>Ratio=%.2f\r\n",SampleRatio);
 	printf("       Input value(0~100):\r\n");
 	printf("输入<==="); 
-	float NewRatio=parse_float_from_uart();//从串口接收浮点数
-	if(Set_Ratio(NewRatio) == RETURN_OK)//对Ratio进行检验
+	if(IsSetSuccess == RETURN_OK)
 	{
-		printf("\r\n输出===>SampleRatio modifield success\r\n");
+		printf("\r\n输出===>ratio modifield success\r\n");
 		printf("       Ratio = %.1f",NewRatio);
-
-		char buf[35];
-		sprintf(buf,"ratio config success to %.2f",NewRatio);
-		Store_log(buf);
 	}
 	else
 	{
-	  printf("\r\n输出===>SampleRatio invalid\r\n");
+	  printf("\r\n输出===>ratio invalid\r\n");
 	  printf("      Ratio = %.1f",SampleRatio);
 	}
 }
 //设置阈值界面
-void SetLimitPage(void)
+void SetLimitPage(uint8_t IsSetSuccess,float NewLimit)
 {
-	printf("输入<===limit\r\n");
+	printf("\r\n输入<===limit\r\n");
 	printf("输出===>limit=%.1f\r\n",SampleLimit);
 	printf("       Input value(0~500):\r\n");
-	printf("输入<===");  float NewLimit=parse_float_from_uart();
-	if(Set_Limit(NewLimit) == RETURN_OK)
+	printf("输入<===");
+	if(IsSetSuccess == RETURN_OK)
 	{
 		printf("输出===>limit modifield success\r\n");
 		printf("      Limit= %.1f",NewLimit);
-
-		char buf[35];
-		sprintf(buf,"Limit config success to %.2f",NewLimit);
-		Store_log(buf);
 	}
 	else
 	{
@@ -146,7 +136,7 @@ void CfgReadPage(void)
 void StartSampPage(void)
 {
 	OLED_Clear();//清屏
-	printf("输入<===start\r\n");
+	printf("\r\n输入<===start\r\n");
 	printf("\r\n输出===>Periodic Sampling\r\n");
 	printf("\r\n       sample SampleCycle: %d\r\n",SampleCycle);
 }
@@ -154,16 +144,18 @@ void StartSampPage(void)
 //3(1) 停止采样模式后应该出现的界面
 void StopSampPage(void)
 {
-	OLED_Clear();//清屏
 	LED1_OFF();
+
+	OLED_Clear();//清屏
 	OLED_ShowString(0,1,"system idle",16);//这可确保非采样模式下的系统空闲
 	OLED_Refresh();
+
 	printf("\r\n输入<===stop\r\n");
 	printf("输出===>Periodic Sampling STOP\r\n");
 }
 void CycleAdjustPage(void)
 {
-	printf("输出===>sample cycle adjust:  %d\r\n",(uint8_t)SampleRatio);
+	printf("\r\n输出===>sample cycle adjust:  %d\r\n",(uint8_t)SampleCycle);
 }
 
 //加密界面

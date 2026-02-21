@@ -118,7 +118,11 @@ void UartCmdToAction(void)//执行串口命令对应动作
             Store_log(buf);
 
             StartSampPage();//回显采样开始界面
-            OpenNewFile(FILE_OPEN_NORMAL);	
+            if(HAS_STATE(STATE_SAMPLE) && 
+            (!IS_FILE_OPEN(&SampleFile_normal))&&(FileDataCnt_normal == 0))
+            {
+                OpenNewFile(FILE_OPEN_NORMAL);	
+            }
             return;
         }
         else if(strcmp(cmd, "stop") == 0)
@@ -137,14 +141,14 @@ void UartCmdToAction(void)//执行串口命令对应动作
         else if(strcmp(cmd, "RTC Config") == 0)
         {
             Store_log("RTC Config");
-            printf("Input Datetime\r\n");
+            printf("\r\nInput Datetime\r\n");
             Flag_NextCmdIsTimeSet=FLAG_TRUE;
 			return;
         }
         else if(strcmp(cmd, "RTC now") == 0)
         {
             Store_log("RTC now");
-            printf("Current Time:");
+            printf("\r\nCurrent Time:");
             char buf[30];
             rtc_currentTimetoStr(buf);printf("%s",buf);
             return;
@@ -158,47 +162,54 @@ void UartCmdToAction(void)//执行串口命令对应动作
         else if(strcmp(cmd, "ratio") == 0)//显示设置变比界面
         {
             Store_log("ratio config");
-            SetRatioPage();
+            float NewRatio = parse_float_from_uart();//从串口接收浮点数
+            SetRatioPage(Set_Ratio(NewRatio),NewRatio);
+
+            char buf[35];
+            sprintf(buf,"ratio config success to %.2f",NewRatio);
+            Store_log(buf);
             return;
         }
         else if(strcmp(cmd, "limit") == 0)//显示设置阈值界面
         { 
             Store_log("limit config");
-            SetLimitPage();
+            float NewLimit = parse_float_from_uart();//从串口接收浮点数
+            SetLimitPage(Set_Limit(NewLimit),NewLimit);
+
+            char buf[35];
+            sprintf(buf,"Limit config success to %.2f",NewLimit);
+            Store_log(buf);
             return;
         }						
         else if(strcmp(cmd, "config save") == 0)
         {
-            CfgSavePage();
             write_ratio_to_flash(SampleRatio);//将设定变比值输入值flash
+            CfgSavePage();
             return;
         }
         else if(strcmp(cmd, "config read") == 0)
         {
-            CfgReadPage();
             SampleRatio=read_ratio_from_flash();//从flash中读
+            CfgReadPage();
             return;
         }
         else if(strcmp(cmd, "hide") == 0)
         {
             Store_log("hide data");
-            if(HAS_STATE(STATE_SAMPLE) && (!HAS_STATE(STATE_HIDE)))
-            {
-                SET_STATE(STATE_HIDE);//置加密标志
-                HidePage();	//页面
-                return;
-            }
+
+            SET_STATE(STATE_HIDE);//置加密标志
+            HidePage();	//页面
+            return;
         }
         else if(strcmp(cmd, "unhide") == 0)
         {
             Store_log("unhide data");
-            if(HAS_STATE(STATE_SAMPLE) && HAS_STATE(STATE_HIDE))
-            {
-                CLR_STATE(STATE_HIDE);//置加密标志
-                UnUidePage();	//页面
-                f_close(&SampleFile_hide);
-                return;
-            }
+
+            CLR_STATE(STATE_HIDE);//置加密标志
+            UnUidePage();	//页面
+
+            f_close(&SampleFile_hide);
+            return;
         }
         else if(strcmp(cmd, "conf") == 0)
         {
@@ -222,7 +233,11 @@ void KeyToAction(void)//执行按键所对应动作,需在while反复调用
             Store_log(buf);
 
             StartSampPage();//回显采样开始界面
-            OpenNewFile(FILE_OPEN_NORMAL);
+            if(HAS_STATE(STATE_SAMPLE) && 
+            (!IS_FILE_OPEN(&SampleFile_normal))&&(FileDataCnt_normal == 0))
+            {
+                OpenNewFile(FILE_OPEN_NORMAL);	
+            }
 		}
 		else
 		{
@@ -285,7 +300,7 @@ void SampTask(void)//采样任务：10ms调用一次
 			Vol_Value = ReadADCValue();//读取电压,更新全局变量
             ADCPerioSampPage();//每个周期显示一次
 
-            if(HAS_STATE(STATE_OVER_LIMIT) && (IS_FILE_OPEN(&SampleFile_overLimit)))
+            if(HAS_STATE(STATE_OVER_LIMIT) && (!IS_FILE_OPEN(&SampleFile_overLimit))&&(FileDataCnt_overLimit == 0))
             {
                 OpenNewFile(FILE_OPEN_OVER_LIMIT);
             }
@@ -304,11 +319,13 @@ void MySystem_Init(void)
     Store_log("system init");
 	printf("====system init====\r\n");
 	flash_id=spi_flash_read_id();//读取flashID 要从flash读到
-	printf("Device_ID:2025-CIMC-2025658844\r\n");
+	printf("Device_%d:2025-CIMC-2025658844\r\n",flash_id);
 	printf("====system ready====\r\n");
+    OLED_Clear();
 	OLED_ShowString(0,1,"system idle",16);
 	OLED_Refresh();
 
-    savePowerOnCount();//记录上电
+    ReadWritePowerCnt();//读取上电次数并写回flash
+    OpenNewFile(FILE_OPEN_LOG);
 }
 

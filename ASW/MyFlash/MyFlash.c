@@ -42,16 +42,25 @@ void write_limit_to_flash(float value)
 	spi_flash_sector_erase(LIMIT_ADDRESS & ~0xFFF);
     spi_flash_buffer_write((uint8_t*)&value, LIMIT_ADDRESS, sizeof(float));
 }
-void savePowerOnCount(void) 
+void ReadWritePowerCnt(void) 
 {
-	spi_flash_sector_erase(powercount_ADDRESS & ~0xFFF);
+    
+    spi_flash_buffer_read((uint8_t*)&power_on_count, powercount_ADDRESS, sizeof(power_on_count));//读取上电次数
+    
+    power_on_count++;
+
+    //写回并验证
+    spi_flash_sector_erase(powercount_ADDRESS & ~0xFFF);  // 扇区擦除，地址对齐到扇区边界
     spi_flash_buffer_write((uint8_t*)&power_on_count, powercount_ADDRESS, sizeof(power_on_count));
-    // 验证写入是否成功（仅用于调试）
     uint16_t verify;
     spi_flash_buffer_read((uint8_t*)&verify, powercount_ADDRESS, sizeof(power_on_count));
     if (verify != power_on_count) 
     {
-        printf("Flash write failed!\r\n");
+        printf("Flash write failed! Expected: %d, Got: %d\r\n", power_on_count, verify);
+    }
+    else
+    {
+        printf("Flash write succeeded. Power count updated to: %d\r\n", power_on_count);
     }
 }
 

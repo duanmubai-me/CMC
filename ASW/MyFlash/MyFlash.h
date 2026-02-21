@@ -21,7 +21,7 @@ float read_ratio_from_flash(void);
 void write_ratio_to_flash(float value);
 float read_limit_from_flash(void);
 void write_limit_to_flash(float value);
-void savePowerOnCount(void);
+void ReadWritePowerCnt(void);
 
 #endif
 

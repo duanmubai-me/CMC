@@ -51,7 +51,7 @@ float ReadADCValue(void)//一个周期调用一次
 	while(SET != adc_flag_get(ADC0,ADC_FLAG_EOC)){}  	//  获取转换结束标志
 
 	float value = (float)ADC_RDATA(ADC0) * SampleRatio * 3.3f / 4095.0f;
-	if(value*SampleRatio>SampleLimit) 
+	if(value > SampleLimit) 
 	{
 		SET_STATE(STATE_OVER_LIMIT);//置超限标志位
 	}
