@@ -340,7 +340,7 @@
               <MiscControls></MiscControls>
               <Define>USE_STDPERIPH_DRIVER,GD32F470</Define>
               <Undefine></Undefine>
-              <IncludePath>..\CMSIS;..\Startup;..\Library\GD32F4xx_standard_peripheral\Include;..\HeaderFiles;..\HardWare\LED;..\CMSIS\GD\GD32F4xx\Include;..\ASW\Function;..\ASW\User;..\CDD\OLED;..\CDD\RTC;..\CDD\LED;..\ASW\MyRTC;..\CDD\USART0;..\ASW\MyUART;..\CDD\KEY;..\CDD\ADC;..\ASW\CfgManage;..\ASW\MySDCard;..\CDD\SDCARD;..\ASW\MyFlash;..\CDD\SPI_FLASH;..\ASW\Fatfs</IncludePath>
+              <IncludePath>..\CMSIS;..\Startup;..\Library\GD32F4xx_standard_peripheral\Include;..\HeaderFiles;..\HardWare\LED;..\CMSIS\GD\GD32F4xx\Include;..\sysFunction\User;..\CDD\OLED;..\CDD\RTC;..\CDD\LED;..\sysFunction\MyRTC;..\CDD\USART0;..\sysFunction\MyUART;..\CDD\KEY;..\CDD\ADC;..\sysFunction\CfgManage;..\sysFunction\MySDCard;..\CDD\SDCARD;..\sysFunction\MyFlash;..\CDD\SPI_FLASH;..\CDD\Fatfs;..\CDD\Delay</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -384,16 +384,6 @@
         <Group>
           <GroupName>CDD</GroupName>
           <Files>
-            <File>
-              <FileName>systick.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\ASW\User\systick.h</FilePath>
-            </File>
-            <File>
-              <FileName>systick.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\ASW\User\systick.c</FilePath>
-            </File>
             <File>
               <FileName>OLED.c</FileName>
               <FileType>1</FileType>
@@ -450,14 +440,24 @@
               <FilePath>..\CDD\SPI_FLASH\SPI_FLASH.c</FilePath>
             </File>
             <File>
+              <FileName>systick.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\CDD\Delay\systick.c</FilePath>
+            </File>
+            <File>
+              <FileName>cc936.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\CDD\Fatfs\cc936.c</FilePath>
+            </File>
+            <File>
               <FileName>diskio.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\ASW\Fatfs\diskio.c</FilePath>
+              <FilePath>..\CDD\Fatfs\diskio.c</FilePath>
             </File>
             <File>
               <FileName>ff.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\ASW\Fatfs\ff.c</FilePath>
+              <FilePath>..\CDD\Fatfs\ff.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -651,72 +651,47 @@
           </Files>
         </Group>
         <Group>
-          <GroupName>ASW</GroupName>
+          <GroupName>sysFunction</GroupName>
           <Files>
-            <File>
-              <FileName>gd32f4xx_it.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\ASW\User\gd32f4xx_it.c</FilePath>
-            </File>
-            <File>
-              <FileName>gd32f4xx_it.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\ASW\User\gd32f4xx_it.h</FilePath>
-            </File>
-            <File>
-              <FileName>gd32f4xx_libopt.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\ASW\User\gd32f4xx_libopt.h</FilePath>
-            </File>
-            <File>
-              <FileName>main.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\ASW\User\main.c</FilePath>
-            </File>
-            <File>
-              <FileName>MyRTC.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\ASW\MyRTC\MyRTC.c</FilePath>
-            </File>
-            <File>
-              <FileName>MyRTC.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\ASW\MyRTC\MyRTC.h</FilePath>
-            </File>
-            <File>
-              <FileName>MyUsart.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\ASW\MyUART\MyUsart.c</FilePath>
-            </File>
-            <File>
-              <FileName>User.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\ASW\User\User.c</FilePath>
-            </File>
-            <File>
-              <FileName>User.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\ASW\User\User.h</FilePath>
-            </File>
             <File>
               <FileName>CfgManage.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\ASW\CfgManage\CfgManage.c</FilePath>
-            </File>
-            <File>
-              <FileName>MySDCard.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\ASW\MySDCard\MySDCard.c</FilePath>
+              <FilePath>..\sysFunction\CfgManage\CfgManage.c</FilePath>
             </File>
             <File>
               <FileName>MyFlash.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\ASW\MyFlash\MyFlash.c</FilePath>
+              <FilePath>..\sysFunction\MyFlash\MyFlash.c</FilePath>
             </File>
             <File>
-              <FileName>cc936.c</FileName>
+              <FileName>MyRTC.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\ASW\Fatfs\cc936.c</FilePath>
+              <FilePath>..\sysFunction\MyRTC\MyRTC.c</FilePath>
+            </File>
+            <File>
+              <FileName>MySDCard.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\sysFunction\MySDCard\MySDCard.c</FilePath>
+            </File>
+            <File>
+              <FileName>MyUsart.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\sysFunction\MyUART\MyUsart.c</FilePath>
+            </File>
+            <File>
+              <FileName>gd32f4xx_it.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\sysFunction\User\gd32f4xx_it.c</FilePath>
+            </File>
+            <File>
+              <FileName>main.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\sysFunction\User\main.c</FilePath>
+            </File>
+            <File>
+              <FileName>User.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\sysFunction\User\User.c</FilePath>
             </File>
           </Files>
         </Group>
