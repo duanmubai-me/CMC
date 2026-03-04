@@ -7,7 +7,7 @@
 /************************* 全局变量 *************************/
 extern uint8_t _10msTaskFlag;
 
-extern uint16_t SampleCycle;          // 采样周期(秒)，此处设置默认5s
+extern uint8_t SampleCycle;          // 采样周期(秒)，此处设置默认5s
 extern float SampleRatio;					//采样结果变比
 extern float SampleLimit;
 

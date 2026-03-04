@@ -10,12 +10,12 @@
 /************************* 宏 *************************/
 #define FILE_OPEN_NORMAL        1U
 #define FILE_OPEN_OVER_LIMIT    2U
-#define FILE_OPEN_LOG           4U
-#define FILE_OPEN_HIDE          8U
+#define FILE_OPEN_HIDE          4U
 
 #define IS_FILE_OPEN(fp) ((fp != NULL && (fp)->fs != NULL) ? 1 : 0)
 /************************* 全局变量 *************************/
 extern FATFS FileSystem; //挂载文件系统
+extern uint8_t SDSystemInit;
 
 extern FIL SampleFile_normal;
 extern FIL SampleFile_overLimit;  
@@ -32,7 +32,7 @@ FRESULT Store_sampleData(float voltage);
 FRESULT Store_log(const char *log_str);
 
 void CycleToSD(uint8_t cycle);
-uint8_t SDToCycle(uint8_t DeCycle);
+void SDToCycle(uint8_t *DeCycle);
 
 UINT my_f_gets(char *buf, UINT len, FIL *fp);
 void read_config_file(void);

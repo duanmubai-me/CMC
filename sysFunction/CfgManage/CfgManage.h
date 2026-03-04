@@ -13,8 +13,8 @@
 
 /************************* 函数接口 *************************/
 void ADCPerioSampPage(void);//一个周期调用一次
-void SetRatioPage(uint8_t IsSetSuccess,float NewRatio);
-void SetLimitPage(uint8_t IsSetSuccess,float NewLimit);
+void SetRatioPage(float * NewRatio);
+void SetLimitPage(float * NewLimit);
 bool Set_Ratio(float new_ratio);
 bool Set_Limit(float new_limit);
 

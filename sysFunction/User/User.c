@@ -1,5 +1,6 @@
 /************************* 头文件 *************************/
 #include "User.h"
+#include "UserConfig.h"
 #include "ADC.h"
 #include "Key.h"
 #include "OLED.h"
@@ -25,7 +26,7 @@ uint8_t _10msTaskFlag;
 
 uint8_t SystemState = STATE_IDLE;
 
-uint16_t SampleCycle = 5;          // 采样周期(秒)，此处设置默认5s
+uint8_t SampleCycle = 5;          // 采样周期(秒)，此处设置默认5s
 float SampleRatio = 1.0;					//采样结果变比
 float SampleLimit = 100;
 
@@ -39,9 +40,9 @@ static void system_selftest(void)
     printf("\r\n======system selftest======\r\n");
     if(flash_id==MYFLASH_ID) printf("\r\nfalsh............ok\r\n");
     else printf("\r\nfalsh............error\r\n");
-    if(FR_OK==init_filesystem())//sd卡及系统初始化
+    if(SDSystemInit==FLAG_TRUE)//sd卡及系统初始化
     {
-        SampleCycle=SDToCycle(5);//从sd卡获取初始变比以持久化，若此前未存过则使用默认的5
+        SDToCycle(&SampleCycle);//从sd卡获取初始变比以持久化，若此前未存过则使用默认的5
         printf("\r\nTF card............ok\r\n");
         printf("\r\nfalsh ID:0x%X\r\n",flash_id);
         printf("\r\nTF card memory:33554432KB\r\n");//本卡大小为32GB
@@ -56,7 +57,7 @@ static void system_selftest(void)
     }
     printf("\r\nRTC: ");
     char buf[30];
-    rtc_currentTimetoStr(buf);printf("%s",buf);
+    rtc_currentTimetoStr(buf);printf("%s\r\n",buf);
     printf("\r\n======system selftest======\r\n");
 	  
 }
@@ -112,22 +113,33 @@ void UartCmdToAction(void)//执行串口命令对应动作
         else if(strcmp(cmd, "start") == 0)
         {
             SET_STATE(STATE_SAMPLE);//置周期采样模式标志
+					
+			StartSampPage();//回显采样开始界面
 
+            if(HAS_STATE(STATE_SAMPLE) && 
+            (!IS_FILE_OPEN(&SampleFile_normal))&&(FileDataCnt_normal == 0))
+            {
+                FRESULT res = OpenNewFile(FILE_OPEN_NORMAL);
+#if (IN_TEST == TRUE)
+                if(res != FR_OK)
+                {
+                    printf("\r\n 初始打开正常采样文件失败:%d\r\n",res);
+                    return;
+                }
+#endif
+            }
             char buf[60];
             sprintf(buf,"sample start - cycle %ds (command)",SampleCycle);
             Store_log(buf);
 
-            StartSampPage();//回显采样开始界面
-            if(HAS_STATE(STATE_SAMPLE) && 
-            (!IS_FILE_OPEN(&SampleFile_normal))&&(FileDataCnt_normal == 0))
-            {
-                OpenNewFile(FILE_OPEN_NORMAL);	
-            }
+            
             return;
         }
         else if(strcmp(cmd, "stop") == 0)
         {
             CLR_STATE(STATE_SAMPLE);//清除周期采样模式标志
+					
+						StopSampPage();
 
             Store_log("sample stop (command)");
 
@@ -135,7 +147,7 @@ void UartCmdToAction(void)//执行串口命令对应动作
             f_close(&SampleFile_overLimit);
             f_close(&SampleFile_hide);
 
-            StopSampPage();
+            
             return;
         }
         else if(strcmp(cmd, "RTC Config") == 0)
@@ -150,20 +162,22 @@ void UartCmdToAction(void)//执行串口命令对应动作
             Store_log("RTC now");
             printf("\r\nCurrent Time:");
             char buf[30];
-            rtc_currentTimetoStr(buf);printf("%s",buf);
+            rtc_currentTimetoStr(buf);
+            printf("%s",buf);
             return;
         }
         else if(strcmp(cmd, "test") == 0)//此处含sd卡初始化 需先调用此命令	
         {
-            Store_log("system hardware test");
+            // Store_log("system hardware test");
             system_selftest();
 			return;
         }				
         else if(strcmp(cmd, "ratio") == 0)//显示设置变比界面
         {
             Store_log("ratio config");
-            float NewRatio = parse_float_from_uart();//从串口接收浮点数
-            SetRatioPage(Set_Ratio(NewRatio),NewRatio);
+
+            float NewRatio;
+            SetRatioPage(&NewRatio);
 
             char buf[35];
             sprintf(buf,"ratio config success to %.2f",NewRatio);
@@ -173,8 +187,9 @@ void UartCmdToAction(void)//执行串口命令对应动作
         else if(strcmp(cmd, "limit") == 0)//显示设置阈值界面
         { 
             Store_log("limit config");
-            float NewLimit = parse_float_from_uart();//从串口接收浮点数
-            SetLimitPage(Set_Limit(NewLimit),NewLimit);
+
+            float NewLimit;
+            SetLimitPage(&NewLimit);
 
             char buf[35];
             sprintf(buf,"Limit config success to %.2f",NewLimit);
@@ -199,6 +214,7 @@ void UartCmdToAction(void)//执行串口命令对应动作
 
             SET_STATE(STATE_HIDE);//置加密标志
             HidePage();	//页面
+            OpenNewFile(FILE_OPEN_HIDE);
             return;
         }
         else if(strcmp(cmd, "unhide") == 0)
@@ -228,28 +244,28 @@ void KeyToAction(void)//执行按键所对应动作,需在while反复调用
 		{
             SET_STATE(STATE_SAMPLE);//置周期采样模式标志
 
-            char buf[60];
-            sprintf(buf,"sample start - cycle %ds (key press)",SampleCycle);
-            Store_log(buf);
-
             StartSampPage();//回显采样开始界面
             if(HAS_STATE(STATE_SAMPLE) && 
             (!IS_FILE_OPEN(&SampleFile_normal))&&(FileDataCnt_normal == 0))
             {
                 OpenNewFile(FILE_OPEN_NORMAL);	
             }
+						
+						char buf[60];
+            sprintf(buf,"sample start - cycle %ds (key press)",SampleCycle);
+            Store_log(buf);
 		}
 		else
 		{
 			CLR_STATE(STATE_SAMPLE);//清除周期采样模式标志
 
-            Store_log("sample stop (key press)");
-
-            f_close(&SampleFile_normal);
+						f_close(&SampleFile_normal);
             f_close(&SampleFile_overLimit);
             f_close(&SampleFile_hide);
 
             StopSampPage();
+			
+            Store_log("sample stop (key press)");
 		}
 	}
 //	if(key[1].long_press_flag) {//};可选的长按，暂不用,其他按钮同
@@ -297,6 +313,7 @@ void SampTask(void)//采样任务：10ms调用一次
 		if(PerioSampCount>=SampleCycle*100)//计数为SampleCycle*100，如5s计数500次
 		{
 			PerioSampCount=0; 
+            Last_Vol_Value = Vol_Value;//更新历史
 			Vol_Value = ReadADCValue();//读取电压,更新全局变量
             ADCPerioSampPage();//每个周期显示一次
 
@@ -316,7 +333,12 @@ void SampTask(void)//采样任务：10ms调用一次
 void MySystem_Init(void)
 {
 	delay_1ms(100);
+    if(FR_OK==init_filesystem())//sd卡及系统初始化
+    {
+        SDSystemInit=FLAG_TRUE;//置初始化成功标志位
+    }
     Store_log("system init");
+
 	printf("====system init====\r\n");
 	flash_id=spi_flash_read_id();//读取flashID 要从flash读到
 	printf("Device_%d:2025-CIMC-2025658844\r\n",flash_id);
@@ -326,6 +348,6 @@ void MySystem_Init(void)
 	OLED_Refresh();
 
     ReadWritePowerCnt();//读取上电次数并写回flash
-    OpenNewFile(FILE_OPEN_LOG);
+    
 }
 

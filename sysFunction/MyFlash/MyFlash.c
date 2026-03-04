@@ -58,9 +58,5 @@ void ReadWritePowerCnt(void)
     {
         printf("Flash write failed! Expected: %d, Got: %d\r\n", power_on_count, verify);
     }
-    else
-    {
-        printf("Flash write succeeded. Power count updated to: %d\r\n", power_on_count);
-    }
 }
 

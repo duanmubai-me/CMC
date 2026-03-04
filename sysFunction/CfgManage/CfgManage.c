@@ -31,62 +31,70 @@ void ADCPerioSampPage(void)//一个采样周期调用一次
 			rtc_currentTimetoStr(buffer1);
 			printf("    %s",buffer1);
 			printf(" ch0=%.2fV\r\n",Vol_Value);
+
+			//OLED显示
+			sprintf(buffer1,"%0.2x:%0.2x:%0.2x\r\n",rtc_initpara.hour, rtc_initpara.minute, rtc_initpara.second);
+			OLED_Clear();
+			OLED_ShowString(0,1,buffer1, 16);
+			sprintf(buffer1,"%.2fV",Vol_Value);
+			OLED_ShowString(0,16,buffer1, 16);
+			OLED_Refresh();
 		}
-		//OLED显示
-		sprintf(buffer1,"%0.2x:%0.2x:%0.2x\r\n",rtc_initpara.hour, rtc_initpara.minute, rtc_initpara.second);
-		OLED_Clear();
-		OLED_ShowString(0,1,buffer1, 16);
-		sprintf(buffer1,"%.2fV",Vol_Value);
-		OLED_ShowString(0,16,buffer1, 16);
-		OLED_Refresh();
 	}
 	else
 	{
 		OLED_Clear();//未做要求则不显示
+		OLED_ShowString(0,1,"system idle",16);//这可确保非采样模式下的系统空闲
+		OLED_Refresh();
+
 		LED2_ON();//点亮LED2
-		printf("输出===>");
+		
 		if(HAS_STATE(STATE_HIDE))
 		{
 			UartShowHide();
 		}
 		else
 		{
+			if( Last_Vol_Value < SampleLimit) printf("输出===>");
 			rtc_currentTimetoStr(buffer1);
-
-			printf("%s ch0=%.1fV\r\n",buffer1,Vol_Value);
+			printf("%s ch0=%.1fV ",buffer1,Vol_Value);
 			printf("OverLimit(%.2f)!\r\n        ",SampleLimit);
 		}
 	}
 }
 //设置变比页面
-void SetRatioPage(uint8_t IsSetSuccess,float NewRatio)
+void SetRatioPage(float * NewRatio)
 {
 	printf("\r\n输入<===ratio\r\n");
 	printf("输出===>Ratio=%.2f\r\n",SampleRatio);
 	printf("       Input value(0~100):\r\n");
 	printf("输入<==="); 
-	if(IsSetSuccess == RETURN_OK)
+	*NewRatio = parse_float_from_uart();//从串口接收浮点数
+	printf("%.1f\r\n",*NewRatio); 
+	if(Set_Ratio(*NewRatio) == RETURN_OK)
 	{
-		printf("\r\n输出===>ratio modifield success\r\n");
-		printf("       Ratio = %.1f",NewRatio);
+		printf("输出===>ratio modifield success\r\n");
+		printf("       Ratio = %.1f",*NewRatio);
 	}
 	else
 	{
-	  printf("\r\n输出===>ratio invalid\r\n");
+	  printf("输出===>ratio invalid\r\n");
 	  printf("      Ratio = %.1f",SampleRatio);
 	}
 }
 //设置阈值界面
-void SetLimitPage(uint8_t IsSetSuccess,float NewLimit)
+void SetLimitPage(float *NewLimit)
 {
 	printf("\r\n输入<===limit\r\n");
 	printf("输出===>limit=%.1f\r\n",SampleLimit);
-	printf("       Input value(0~500):\r\n");
+	printf("       Input value(0~200):\r\n");
 	printf("输入<===");
-	if(IsSetSuccess == RETURN_OK)
+	*NewLimit = parse_float_from_uart();//从串口接收浮点数
+	printf("%.1f\r\n",*NewLimit); 
+	if(Set_Limit(*NewLimit) == RETURN_OK)
 	{
 		printf("输出===>limit modifield success\r\n");
-		printf("      Limit= %.1f",NewLimit);
+		printf("      Limit= %.1f",*NewLimit);
 	}
 	else
 	{
@@ -109,7 +117,7 @@ bool Set_Ratio(float new_ratio) {
 // 鉴别新输入阈值有效性，返回值为是否成功
 bool Set_Limit(float new_limit) 
 {
-    if(new_limit >= 0 && new_limit <= 500U) 
+    if(new_limit >= 0 && new_limit <= 200U) 
 	 {
         SampleLimit = new_limit;
         return RETURN_OK;
@@ -145,7 +153,7 @@ void StartSampPage(void)
 void StopSampPage(void)
 {
 	LED1_OFF();
-
+	LED2_OFF();
 	OLED_Clear();//清屏
 	OLED_ShowString(0,1,"system idle",16);//这可确保非采样模式下的系统空闲
 	OLED_Refresh();

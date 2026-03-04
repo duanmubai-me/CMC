@@ -8,6 +8,7 @@
 
 /************************* 全局变量 *************************/
 extern float Vol_Value;//设置一个全局变量记录电压
+extern float Last_Vol_Value;
 /************************* 函数接口 *************************/
 void ADC_Init(void);     //  ADC 初始化
 float ReadADCValue(void);//读取ADC值

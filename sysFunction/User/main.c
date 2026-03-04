@@ -1,6 +1,7 @@
 /************************* 头文件 *************************/
 #include "systick.h"
 #include "RTC.h"
+#include "LED.h"
 #include "USART0.h"
 #include "OLED.h"
 #include "Key.h"
@@ -20,13 +21,13 @@ int main(void)
 	CDD_Init();   // 驱动层初始化
 	ASW_Init();		// 应用层初始化
 	UsrFunction();   // 执行用户函数
-	
 }
 
 static void CDD_Init(void)
 {
 	systick_config();    // 时钟配置
 	RTC_Init();		       // RTC初始化,内含时间设置函数 
+	LED_Init();
 	OLED_Init();			   //OLED初始化
 	KEY_Init();				   //按键初始化
 	ADC_Init();				   //ADC初始化

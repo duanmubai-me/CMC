@@ -1,5 +1,6 @@
 /************************* 头文件 *************************/
 #include "MySDCard.h"
+#include "UserConfig.h"
 #include "gd32f4xx_timer.h"
 #include "gd32f4xx_misc.h"
 #include "gd32f4xx_usart.h"
@@ -25,10 +26,10 @@ static char sample_file_time[15];          // 采样文件创建时间戳
 
 /************************* 全局变量 *************************/
 FATFS FileSystem; 											//挂载文件系统
+uint8_t SDSystemInit = FLAG_FLASE;
 
 FIL SampleFile_normal;
 FIL SampleFile_overLimit;
-FIL SampleFile_log;
 FIL SampleFile_hide;  
 
 uint8_t FileDataCnt_normal = 0;     // 采样文件内记录数据数
@@ -58,33 +59,76 @@ static void get_current_time_str(char *time_str) {
 /************************* 函数接口 *************************/
 FRESULT init_filesystem(void) 
 {//初始化系统
-	uint16_t k = 5;//重试次数
-	DSTATUS state = 0;//记录初始化结果
+	uint16_t k = 5;//尝试次数
+	DSTATUS state = 0;//记录初始状态
 	
     FRESULT res = FR_OK;
-	//配置中断控制器，先开启sdio中断
-   nvic_irq_enable(SDIO_IRQn, 1, 1);					// 使能SDIO中断，优先级为0 1	SDIO_IRQHandler
+	FRESULT mkdir_res = FR_OK;
+	//首先判断是否插卡，否则先初始化 sdio 中断
+   nvic_irq_enable(SDIO_IRQn, 1, 1);					// 使能 SDIO 中断，优先级为 0 1	SDIO_IRQHandler
 	do
 	{
-		state = disk_initialize(0); 			//初始化SD卡（设备号0）,物理驱动器编号,每个物理驱动器（如硬盘、U 盘等）通常都被分配一个唯一的编号。
-	}while((state != 0) && (--k));			//如果初始化失败，重试最多k次，成功后state为0
+		state = disk_initialize(0); 			//初始化 SD 卡设备 0，如果是多卡，可初始化多个，每个卡有唯一的编号，通常为 0，1，2，3...
+	}while((state != 0) && (--k));			//如果初始化失败，则重试 k 次，成功则 state 为 0
 	if(state!=RES_OK) return FR_NOT_READY;//初始化失败
     
-    res |= f_mount(0,&FileSystem);// 挂载文件系统
-	 
-    res |= f_mkdir("0:/sample");// 创建sample文件夹
-    res |= f_mkdir("0:/overLimit");// 创建overLimit文件夹
-    res |= f_mkdir("0:/log");// 创建log文件夹
-    res |= f_mkdir("0:/hideData");// 创建overLimit文件夹
-    if (res == FR_EXIST) 
-	{
-        return FR_OK;
-    }
-    else
-    {
+    res = f_mount(0,&FileSystem);// 挂载文件系统
+    if (res != FR_OK) {
+#if (IN_TEST == TRUE)
+        printf("挂载文件系统失败：%d\n", res);
+#endif
         return res;
-    } 
-}
+    }
+    
+    // 分别创建每个目录，并检查结果
+    const char *dir_paths[] = {
+        "0:/sample",
+        "0:/overLimit", 
+        "0:/log",
+        "0:/hideData",
+        "0:/Cycle"
+    };
+    
+    uint8_t dir_count = sizeof(dir_paths) / sizeof(dir_paths[0]);
+    
+#if (IN_TEST == TRUE)
+    printf("\n开始创建目录...\n");
+#endif
+    
+    for (uint8_t i = 0; i < dir_count; i++) {
+        mkdir_res = f_mkdir(dir_paths[i]);
+        
+#if (IN_TEST == TRUE)
+        if (mkdir_res == FR_OK) {
+            printf("? 目录创建成功：%s\n", dir_paths[i]);
+        } else if (mkdir_res == FR_EXIST) {
+            printf("○ 目录已存在：%s\n", dir_paths[i]);
+        } else {
+            printf("? 目录创建失败：%s, 错误码：%d\n", dir_paths[i], mkdir_res);
+        }
+#endif
+        
+        // 如果是致命错误，直接返回
+        if (mkdir_res == FR_DENIED || mkdir_res == FR_INVALID_DRIVE) {
+            return mkdir_res;
+        }
+    }
+    
+#if (IN_TEST == TRUE)
+    printf("目录创建完成\n\n");
+    
+    // 验证 Cycle目录是否可以访问
+    FILINFO fno;
+    res = f_stat("0:/Cycle", &fno);
+    if (res == FR_OK) {
+        printf("? 验证通过：0:/Cycle目录存在且可访问\n");
+    } else {
+        printf("? 验证失败：0:/Cycle目录无法访问，错误码：%d\n", res);
+    }
+#endif
+    
+    return FR_OK;
+}  
 FRESULT OpenNewFile(uint8_t StoreType)
 {
     FRESULT res = FR_OK;
@@ -106,11 +150,6 @@ FRESULT OpenNewFile(uint8_t StoreType)
         {
             FileDataCnt_overLimit=0;
         }
-    }
-    else if(StoreType == FILE_OPEN_LOG)
-    {
-        sprintf(sample_file_path, "0:/log/log%d.txt", power_on_count);// 构建文件路径
-        res|=f_open(&SampleFile_log,sample_file_path,FA_CREATE_ALWAYS | FA_WRITE);// 创建并打开新文件
     }
     else if(StoreType == FILE_OPEN_HIDE)
     {
@@ -197,22 +236,34 @@ FRESULT Store_sampleData(float voltage)
 FRESULT Store_log(const char *log_str)
 {
     FRESULT res = FR_OK;
-    char line[128];
 
+    /*打开文件*/
+    FIL SampleFile_log;
+    sprintf(sample_file_path, "0:/log/log%d.txt", power_on_count);// 构建文件路径
+    res = f_open(&SampleFile_log,sample_file_path, FA_OPEN_ALWAYS | FA_WRITE);// 打开文件，若不存在则创建，指针位于末尾
+    if(res != FR_OK)
+    {
+#if (IN_TEST==TRUE)
+        printf("打开日志文件失败:%d",res);
+#endif
+        f_close(&SampleFile_log); // 确保即使打开失败，也能安全清理
+        return res;
+    }
+    char line[128];
     char buf[30];
     rtc_currentTimetoStr(buf);
-    sprintf(line,"%s %s\n",buf,log_str);
+    snprintf(line, sizeof(line), "%s %s\n", buf, log_str); // 使用snprintf防止溢出
     // 写入数据到文件
     UINT bytesWritten;
-    if(IS_FILE_OPEN(&SampleFile_log))
-    {
-        res |= f_write(&SampleFile_log,line, strlen(line), &bytesWritten);
-        f_sync(&SampleFile_log); // 立即同步确保数据写入物理介质
-    }
+
+    res = f_write(&SampleFile_log,line, strlen(line), &bytesWritten); // 直接写入，无需重复检查
+    f_sync(&SampleFile_log); // 立即同步确保数据写入物理介质
+    f_close(&SampleFile_log);
+
     return res;
 }
 //读取 周期 变量（带默认值）
-uint8_t SDToCycle(uint8_t DeCycle) {
+void SDToCycle(uint8_t *DeCycle) {
     FIL fsrc;
     char buffer[32] = {0}; // 确保初始化为全0
     UINT br = 0;
@@ -222,29 +273,30 @@ uint8_t SDToCycle(uint8_t DeCycle) {
     result = f_open(&fsrc, "0:/cycle.txt", FA_OPEN_EXISTING|FA_READ);
     
     if (result != FR_OK) {
-        // 文件不存在或打开失败
-        if (result == FR_NO_FILE) {
-            printf("配置文件不存在，使用默认值\n");
-			   CycleToSD(DeCycle);//将默认值写入sd卡
-            return DeCycle; // 返回默认周期值
+        
+        if (result == FR_NO_FILE) // 文件不存在或打开失败
+        {
+#if (IN_TEST == TRUE)
+            printf("cycle配置文件不存在，使用默认值\n");
+#endif
+			CycleToSD(*DeCycle);//将默认值写入sd卡
+            return;
         }
         printf("无法打开文件: %d\n", result);//cycle
-        return DeCycle;
+        return;
     }
     
     //  读取文件内容
 	f_lseek(&fsrc,0);//指针移到开头
     result = f_read(&fsrc, buffer, sizeof(buffer) - 1, &br);
     f_close(&fsrc);
-	 
+ 
     if (result != FR_OK) {
         printf("文件读取失败: %d\n", result);
-        return DeCycle;
     }
     
     if (br == 0) {
         printf("空文件\n");
-        return DeCycle;
     }
     
     buffer[br] = '\0'; // 确保字符串正确终止
@@ -255,48 +307,114 @@ uint8_t SDToCycle(uint8_t DeCycle) {
     // 验证转换结果
     if (endptr == buffer) {
         printf("无效的数字格式: %s\n", buffer);
-        return DeCycle;
     }
     
     if (value < 1 || value > 60) {
         printf("周期值超出范围: %ld\n", value);
-        return DeCycle;
     }
-    return (uint8_t)value;
+    *DeCycle=(uint8_t)value;
 }
 // 将周期值保存到SD卡
 void CycleToSD(uint8_t cycle) 
 {
     FIL fdst;
-    char buffer[32];
+    char buffer[12];
     UINT bw = 0;
     FRESULT result;
-    // 格式化数据
-    snprintf(buffer, sizeof(buffer), "%d", cycle);
+    FILINFO fno;
     
-    // 打开文件
-    result = f_open(&fdst, "0:/cycle.txt", FA_CREATE_ALWAYS | FA_WRITE);
+    // 格式化数据，使用 Windows 兼容的换行符\r\n
+    snprintf(buffer, sizeof(buffer), "%d\r\n", cycle);
+    
+    // 关键修复：先验证目录是否存在
+    result = f_stat("0:/Cycle", &fno);
+    
+#if (IN_TEST == TRUE)
+    if (result != FR_OK) {
+        printf("? 警告：0:/Cycle目录不存在，错误码：%d\n", result);
+        printf("尝试重新创建目录...\n");
+        
+        // 尝试重新创建目录
+        result = f_mkdir("0:/Cycle");
+        if (result == FR_OK) {
+            printf("? 目录创建成功\n");
+        } else if (result == FR_EXIST) {
+            printf("○ 目录已存在\n");
+        } else {
+            printf("? 目录创建失败，错误码：%d\n", result);
+            
+            // 如果目录创建失败，降级到根目录
+            printf("降级到根目录创建文件\n");
+            result = f_open(&fdst, "0:/cycle.txt", FA_CREATE_ALWAYS | FA_WRITE);
+            if (result != FR_OK) {
+                printf("? 根目录文件创建也失败：%d\n", result);
+                return;
+            }
+            
+            result = f_write(&fdst, buffer, strlen(buffer), &bw);
+            if (result == FR_OK && bw == strlen(buffer)) {
+                printf("? 文件已写入根目录\n");
+            }
+            f_sync(&fdst);
+            f_close(&fdst);
+            return;
+        }
+    } else {
+        printf("? 目录验证通过\n");
+    }
+#endif
+    
+    // 尝试在 Cycle目录下创建文件
+    result = f_open(&fdst, "0:/Cycle/cycle.txt", FA_CREATE_ALWAYS | FA_WRITE);
+    
+#if (IN_TEST == TRUE)
+    if (result != FR_OK) {
+        printf("? 在 Cycle目录下创建文件失败：%d\n", result);
+        printf("可能的原因:\n");
+        printf("  1. 目录路径有问题\n");
+        printf("  2. FAT 表损坏\n");
+        printf("  3. 文件名冲突\n");
+        
+        // 尝试使用短路径
+        printf("尝试使用替代方案...\n");
+    }
+#endif
+    
     if (result != FR_OK) 
     {
-        printf("创建文件失败: %d\n", result);
-        return;
+        // 备用方案：直接在根目录创建
+        result = f_open(&fdst, "0:/cycle.txt", FA_CREATE_ALWAYS | FA_WRITE);
+        
+#if (IN_TEST == TRUE)
+        if (result != FR_OK) {
+            printf("? 根目录创建也失败：%d\n", result);
+            return;
+        } else {
+            printf("? 降级方案：文件创建在根目录\n");
+        }
+#endif
     }
     
     // 写入数据
     result = f_write(&fdst, buffer, strlen(buffer), &bw);
     
+#if (IN_TEST == TRUE)   
     // 检查写入结果
     if (result != FR_OK) {
-        printf("写入失败: %d\n", result);
+        printf("*********\n");
+        printf("写入失败：%d\n", result);
+        printf("*********\n");
     } else if (bw != strlen(buffer)) {
-        printf("写入不完整: %u/%zu\n", bw, strlen(buffer));
+        printf("写入不完整：%u/%zu\n", bw, strlen(buffer));
+    } else {
+        printf("? 文件写入成功，字节数：%u\n", bw);
     }
+#endif 
     
-    // 强制同步到物理介质
+    // 强制同步确保数据写入物理介质
     f_sync(&fdst);
     f_close(&fdst);
 }
-
 //在sd卡读取一行内容
 UINT my_f_gets(char *buf, UINT len, FIL *fp) {
     if (buf == NULL || fp == NULL || len == 0) {

@@ -169,19 +169,19 @@ void rtc_currentTimetoStr(char *str)
 {
 	rtc_register_sync_wait();
 	rtc_current_time_get(&rtc_initpara);//将RTC时间更新到结构体中
-    if(strlen(str)<25) return;
     if(CurrentYear==YEAR_OVER_2000)
     { 
-        sprintf(str,"20%0.2x-%0.2x-%0.2x %0.2x:%0.2x:%0.2x\r\n", 
+        sprintf(str,"20%0.2x-%0.2x-%0.2x %0.2x:%0.2x:%0.2x", 
                     rtc_initpara.year, rtc_initpara.month, rtc_initpara.date,
                     rtc_initpara.hour, rtc_initpara.minute, rtc_initpara.second);
     }
     else//设置了小于2000年的年份
     {
-        sprintf(str,"%d-%0.2x-%0.2x %0.2x:%0.2x:%0.2x\r\n", 
+        sprintf(str,"%d-%0.2x-%0.2x %0.2x:%0.2x:%0.2x", 
             CurrentYear, rtc_initpara.month, rtc_initpara.date,
             rtc_initpara.hour, rtc_initpara.minute, rtc_initpara.second);
     }
+    
 }
 bool ProcessUartTimeSetCmd(char *cmd) // 处理串口的时间设置命令，期望格式：2025 01 01 01 30 10
 {
